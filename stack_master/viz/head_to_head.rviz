@@ -486,6 +486,32 @@ Visualization Manager:
             Reliability Policy: Reliable
             Value: /mpc_controller/horizon_markers
           Value: true
+        - Class: rviz_default_plugins/MarkerArray
+          Enabled: true
+          Name: Progress MPC Plan
+          Namespaces:
+            mpc_horizon: true
+            mpc_state: true
+            mpc_text: true
+          Topic:
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+            Value: /controller/mpc/markers
+          Value: true
+        - Class: rviz_default_plugins/MarkerArray
+          Enabled: true
+          Name: Progress MPC Track Limits
+          Namespaces:
+            mpc_envelope: true
+          Topic:
+            Depth: 5
+            Durability Policy: Transient Local
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+            Value: /controller/mpc/envelope
+          Value: true
       Enabled: true
       Name: Control
   Enabled: true
