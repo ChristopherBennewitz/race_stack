@@ -503,7 +503,7 @@ class Controller(Node):
             return self.get_parameter_or(name, Parameter(name, value=default)).value
 
         mode = param('ac4mpc_learning', 'off')
-        if mode == 'off':
+        if mode in ('off', False):  # launch reads an unquoted `off` as YAML, which makes it the boolean False
             return
         if param('ac4mpc_mode', 'full') == 'vanilla':
             raise ValueError("ac4mpc_learning needs a critic: ac4mpc_mode 'vanilla' has none")
