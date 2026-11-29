@@ -72,3 +72,7 @@ mpc_plots/
 
 # state estimation eval results
 state_estimation/eval/results/
+
+# trained RL / AC4MPC policies (copied onto each machine, not versioned)
+/policies/*
+!/policies/.gitkeep
