@@ -469,24 +469,54 @@ class Controller(Node):
         self.get_logger().info("MPC recovery on: the car reverses and turns when it stands inside the track margin")
 
     def make_ac4mpc_planner(self):
-        """The AC4MPC solver from the ``ac4mpc_*`` parameters; ``ac4mpc_policy`` (the exported TorchScript) is required."""
+        """The AC4MPC solver from the ``ac4mpc_*`` parameters.
+
+        ``ac4mpc_policy`` (the exported TorchScript) is required, except in ``ac4mpc_mode`` ``vanilla``, which solves the
+        same OCP without the actor and the critic.
+        """
         from controller.mpc.mpc_controller import make_ac4mpc
 
         def param(name, default):
             return self.get_parameter_or(name, Parameter(name, value=default)).value
 
-        policy = param('ac4mpc_policy', '')
-        if not policy:
+        mode = param('ac4mpc_mode', 'full')
+        policy = '' if mode == 'vanilla' else param('ac4mpc_policy', '')
+        if mode != 'vanilla' and not policy:
             raise ValueError("parameter 'ac4mpc_policy' (the TorchScript policy from export_policy.py) is required in "
                              "AC4MPC mode")
         planner = make_ac4mpc(
-            policy, mode=param('ac4mpc_mode', 'full'), value_weight=param('ac4mpc_value_weight', 0.2),
+            policy, mode=mode, value_weight=param('ac4mpc_value_weight', 0.2),
             reinit_period=param('ac4mpc_reinit_period', 5), eval_correction=param('ac4mpc_eval_correction', 0.0),
             eval_rollout=param('ac4mpc_eval_rollout', 0), threads=param('ac4mpc_threads', True),
             torch_threads=param('ac4mpc_torch_threads', 1),
             reseed_from_previous=param('ac4mpc_reseed_from_previous', False))
-        self.get_logger().info(f"AC4MPC {param('ac4mpc_mode', 'full')} with {policy}")
+        self.get_logger().info(f"AC4MPC {mode} with {policy}" if policy else f"AC4MPC {mode}: no policy")
         return planner
+
+    def init_critic_learning(self):
+        """Records the AC4MPC stream and/or learns its critic online if ``ac4mpc_learning`` is ``record``/``online``/``both``.
+
+        The reward, the crash and the guards are described in ``controller/mpc/critic_learning.py``; the ``ac4mpc_td_*``
+        parameters are the learner's settings. Off (the default) changes nothing.
+        """
+        def param(name, default):
+            return self.get_parameter_or(name, Parameter(name, value=default)).value
+
+        mode = param('ac4mpc_learning', 'off')
+        if mode == 'off':
+            return
+        if param('ac4mpc_mode', 'full') == 'vanilla':
+            raise ValueError("ac4mpc_learning needs a critic: ac4mpc_mode 'vanilla' has none")
+        learner = {'lr': param('ac4mpc_td_lr', 1e-5), 'n_step': param('ac4mpc_td_n_step', 8),
+                   'max_drift': param('ac4mpc_td_max_drift', 0.1),
+                   'rollback_factor': param('ac4mpc_td_rollback_factor', 3.0),
+                   'jacobian_coef': param('ac4mpc_td_jacobian_coef', 0.0),
+                   'max_updates_per_second': param('ac4mpc_td_max_updates_per_second', 20.0)}
+        self.progress_controller.configure_critic_learning(
+            param('ac4mpc_policy', ''), mode=mode, record_dir=param('ac4mpc_learning_dir', '~/ac4mpc_learning'),
+            learner_config=learner, logger=self.get_logger())
+        self.get_logger().warn(f"AC4MPC critic learning: {mode} (the critic's weights {'change' if mode != 'record' else 'stay'} "
+                               "while driving)")
 
     def init_progress_controller(self, ac4mpc=False):
         from controller.mpc.mpc_controller import MPC_Controller
@@ -507,6 +537,8 @@ class Controller(Node):
             'mpc_compute_lag_adaptive', Parameter('mpc_compute_lag_adaptive', value=True)).value
         self.mpc_apply_lag = self.get_parameter_or('mpc_apply_lag_s', Parameter('mpc_apply_lag_s', value=0.0012)).value
         self.init_mpc_recovery()
+        if ac4mpc:
+            self.init_critic_learning()
         self.rate = self.progress_controller.control_hz
         # The MPC's state is at the centre of gravity; the odometry is for base_link (the rear axle).
         self.mpc_cog_offset = self.get_parameter_or(
@@ -1062,5 +1094,10 @@ class Controller(Node):
 def main():
     rclpy.init()
     node = Controller()
-    rclpy.spin(node)
+    try:
+        rclpy.spin(node)
+    finally:
+        progress = getattr(node, 'progress_controller', None)
+        if progress is not None:
+            progress.shutdown()  # the critic learning's recording and learned critic
     rclpy.shutdown()

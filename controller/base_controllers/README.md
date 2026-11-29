@@ -266,9 +266,10 @@ The controller manager's `AC4MPC` mode (`mode:=AC4MPC`) is the `MPC` mode with t
 (`progress_mpc.Ac4Mpc`, see its README) in place of the plain one: the same state handling, latency compensation, recovery, diagnostics and
 markers, a different solver. It needs `progress_mpc` built with libtorch and `generated_ac4mpc/`.
 
-- `ac4mpc_policy` (required): the TorchScript policy, written from a PPO checkpoint by the sim repo's `scripts/export_policy.py` (`python -m ppo.export_policy`). The
+- `ac4mpc_policy` (required except in `vanilla`): the TorchScript policy, written from a PPO checkpoint by the sim repo's `scripts/export_policy.py` (`python -m ppo.export_policy`). The
   checkpoint must have been trained for the car and the 40 Hz control rate the MPC was exported for.
-- `ac4mpc_mode` (`full`): `critic`, `actor` or `full`. `ac4mpc_value_weight` (0.2): the critic's weight in the QP (the paper's beta).
+- `ac4mpc_mode` (`full`): `critic`, `actor`, `full`, or `vanilla` (the same OCP without any RL: no policy is loaded or
+  needed, and critic learning is not available). `ac4mpc_value_weight` (0.2): the critic's weight in the QP (the paper's beta).
   `ac4mpc_reinit_period` (5): steps between re-seeding the parallel solver with the actor's rollout. `ac4mpc_eval_correction` (0.0) and
   `ac4mpc_eval_rollout` (0): actor feedback and actor steps past the horizon when a candidate plan is scored.
   `ac4mpc_reseed_from_previous` (False): re-seed the parallel solver from the previous step's actor plan, shifted by one step, instead of a fresh
@@ -280,3 +281,33 @@ markers, a different solver. It needs `progress_mpc` built with libtorch and `ge
 ```bash
 ros2 launch controller controller_launch.xml mode:=AC4MPC ac4mpc_policy:=/path/policy.ts odom_topic:=/state_estimation/odom_map
 ```
+
+## Learning the critic on the car
+
+The PPO critic is the value of the actor driving alone, not of AC4MPC (actor, two solvers and the critic together). With
+`ac4mpc_learning` the car collects what AC4MPC itself drives and fine-tunes the critic on it by temporal-difference learning
+(`controller/mpc/critic_learning.py`, built on `progress_mpc/python/progress_mpc/critic_td.py`; the sim runs the same learner
+with `scripts/run_mpc.py --finetune-critic`). The actor, the encoders and the OCP never change; only the critic's layers do.
+
+- `ac4mpc_learning` (`off`): `record` writes the stream of observations and rewards to `ac4mpc_learning_dir` (`~/ac4mpc_learning/stream`) and
+  changes nothing about the driving. Fine-tune from it offline (below) and load the result as `ac4mpc_policy`. `online` trains on a
+  background thread and loads the new critic into the planner between two control cycles (a snapshot every 2 s); the critic's
+  weights then change while the car drives. `both` records and learns, and `critic_td.ts` (the critic so far) is written every minute and at shutdown.
+- The reward is the one PPO trained with (progress along the centerline, wall proximity, crash, command smoothness), with the weights stored in the exported
+  policy; an export from before that (no `reward` buffer) is refused, export it again. The car cannot crash, so a crash is the CoG's collision circle
+  touching the wall of the track model (the half-widths of `/centerline_waypoints`), which ends the return with the crash penalty; the stream
+  restarts once the car is clear. Cycles the recovery maneuver drives, resets and estimate jumps cut the stream.
+- Guards for online learning: `ac4mpc_td_max_drift` (0.1) keeps every critic tensor within that relative distance of the exported one;
+  `ac4mpc_td_rollback_factor` (3.0) puts the exported critic back and stops learning if the TD error grows past that multiple of its early level (an error is
+  logged); `ac4mpc_td_lr` (1e-5) and `ac4mpc_td_max_updates_per_second` (20) bound the step and the CPU load; `ac4mpc_td_n_step` (8) is the return length and
+  `ac4mpc_td_jacobian_coef` (0) the weight of the input-Jacobian penalty of the PPO option, which keeps the gradient the QP linearizes smooth.
+- `/controller/diagnostics` adds `td_pushes`, `td_terminations` and, when learning, `td_transitions`, `td_updates`, `td_error`, `td_drift`, `td_rolled_back`.
+
+```bash
+ros2 launch controller controller_launch.xml mode:=AC4MPC ac4mpc_policy:=/path/policy.ts ac4mpc_learning:=record
+python progress_mpc/scripts/finetune_critic.py --policy policy.ts --recording ~/ac4mpc_learning/stream --out policy_td.ts
+```
+
+The script replays the recording through the same learner, holds out the last tenth of it and prints the held-out TD error before and after; deploy
+the result only when that went down. Run the first drives with `record` and a safety driver: nothing here has been run on the car yet, and the reward's
+wall distance uses the track's half-widths, not a map.

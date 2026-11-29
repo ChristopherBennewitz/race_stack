@@ -139,6 +139,8 @@ class MPC_Controller:
         self._solve_seconds = None  # smoothed duration of the last solves, None until one has been timed
         self.recovery = None  # the multi-point turn for a car that stopped inside the track margin, if configured
         self._recovery_settings = None
+        self.learning = None  # the critic's recording / online learning (`configure_critic_learning`), AC4MPC only
+        self._learning_settings = None
         self._expected = None  # where the plan said the car would be one control period after the last solve, and when
         self._last_call = None
         self._window = self._empty_window()
@@ -166,6 +168,46 @@ class MPC_Controller:
         self.track = (xy, d_left, d_right)
         self.last_cmd = None
         self._build_recovery()
+        self._build_learning()
+
+    def configure_critic_learning(self, policy, mode='record', record_dir='ac4mpc_learning', learner_config=None,
+                                  logger=None):
+        """Turns on the recording and/or online TD learning of AC4MPC's critic (see ``critic_learning.py``).
+
+        ``policy`` is the exported TorchScript policy the planner runs (its stored reward weights define the reward),
+        ``mode`` is ``record``, ``online`` or ``both``, ``record_dir`` where the stream and the learned critic go and
+        ``learner_config`` a dict of ``progress_mpc.critic_td.CriticTDConfig`` fields. It needs the AC4MPC planner.
+        """
+        if not hasattr(self.mpc, 'observation'):
+            raise RuntimeError("critic learning needs the AC4MPC planner (mode AC4MPC)")
+        self._learning_settings = {'policy': policy, 'mode': mode, 'record_dir': record_dir,
+                                   'learner_config': learner_config, 'logger': logger}
+        self._build_learning()
+
+    def _build_learning(self):
+        if self._learning_settings is None or self.track is None:
+            return
+        if self.learning is not None:
+            self.learning.close()
+        from controller.mpc.critic_learning import CriticLearning
+        wall_distance, _ = track_geometry(*self.track)
+        self.learning = CriticLearning(self.mpc, wall_distance=wall_distance, clock=self.clock,
+                                       **self._learning_settings)
+
+    def _learn(self, x, y, steer, speed):
+        """After a planner step: the critic's learning gets the observation and the reward of the last command."""
+        if self.learning is not None:
+            self.learning.after_plan(x, y, steer, speed)
+
+    def _interrupt_learning(self):
+        """The planner did not drive the car: the critic's learning stream is cut."""
+        if self.learning is not None:
+            self.learning.interrupted()
+
+    def shutdown(self):
+        """Writes what the critic's learning has collected and stops its trainer."""
+        if self.learning is not None:
+            self.learning.close()
 
     def configure_recovery(self, wheelbase, steer_gain, radius=None, speed=0.4, clearance=0.06):
         """Turns on the multi-point turn for a car that stands still inside the track margin (see ``recovery.py``).
@@ -201,6 +243,7 @@ class MPC_Controller:
         """Forgets the plan and the command history, e.g. after the state estimate was missing for a while."""
         if self.recovery is not None:
             self.recovery.reset()
+        self._interrupt_learning()
         if self.last_cmd is not None:
             self.mpc.reset()
             self.last_cmd = None
@@ -251,18 +294,22 @@ class MPC_Controller:
         recovering = self.recovery is not None and self.recovery.active
         if recovering:
             steer, speed = 0.0, 0.0  # the planner is not asked while the maneuver drives
+            self._interrupt_learning()
         else:
             steer, speed = self._plan(x, y, yaw, vx, vy, yaw_rate, now)
+            self._learn(x, y, steer, speed)
         if self.recovery is not None:
             takeover = self.recovery.update(now, x, y, yaw, vx, speed)
             if takeover is not None:
                 speed, steer = takeover
                 self.last_cmd = (steer, speed)
                 self._expected = None  # the plan says nothing about where the maneuver takes the car
+                self._interrupt_learning()
             elif recovering:  # handed back: the plan and the command history are from before the maneuver
                 self.last_cmd = None
                 self.mpc.reset()
                 steer, speed = self._plan(x, y, yaw, vx, vy, yaw_rate, now)
+                self._learn(x, y, steer, speed)
         window['cycles'] += 1
         return speed, steer
 
@@ -324,6 +371,7 @@ class MPC_Controller:
             'recoveries': float(self.recovery.maneuvers if self.recovery is not None else 0),
             'recovery_failures': float(self.recovery.failures if self.recovery is not None else 0),
             **self._candidate_wins(),
+            **(self.learning.diagnostics() if self.learning is not None else {}),
         }
 
     def _candidate_wins(self):

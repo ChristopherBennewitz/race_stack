@@ -5,12 +5,20 @@
   <arg name="checkpoint" default="" description="RL mode only: path to a checkpoint saved by f1tenth_parallel_sim scripts/train.py"/>
   <arg name="device" default="cpu" description="RL mode only: torch device"/>
   <arg name="ac4mpc_policy" default="" description="AC4MPC mode only: the TorchScript policy exported from a checkpoint by f1tenth_parallel_sim scripts/export_policy.py"/>
-  <arg name="ac4mpc_mode" default="full" description="AC4MPC mode only: critic (value terminal cost) / actor (actor seeds and competes) / full (both)"/>
+  <arg name="ac4mpc_mode" default="full" description="AC4MPC mode only: critic (value terminal cost) / actor (actor seeds and competes) / full (both) / vanilla (the same OCP without any policy)"/>
   <arg name="ac4mpc_value_weight" default="0.2" description="AC4MPC mode only: the paper's beta, the scale on the critic in the QP"/>
   <arg name="ac4mpc_reinit_period" default="5" description="AC4MPC mode only: steps between re-seeding the parallel solver with the actor's rollout"/>
   <arg name="ac4mpc_eval_correction" default="0.0" description="AC4MPC mode only: alpha, actor feedback on a candidate's commands when it is scored"/>
   <arg name="ac4mpc_reseed_from_previous" default="False" description="AC4MPC mode only: re-seed the parallel solver from the previous step's actor plan (shifted) instead of a fresh rollout; removes the every-reinit_period peak in the solve time"/>
   <arg name="ac4mpc_eval_rollout" default="0" description="AC4MPC mode only: actor steps past the horizon when a candidate is scored"/>
+  <arg name="ac4mpc_learning" default="off" description="AC4MPC mode only: off / record (log the critic's TD stream for offline fine-tuning) / online (learn the critic while driving, within guards) / both"/>
+  <arg name="ac4mpc_learning_dir" default="~/ac4mpc_learning" description="AC4MPC critic learning: where the recording and the learned critic (critic_td.ts) go"/>
+  <arg name="ac4mpc_td_lr" default="1e-5" description="AC4MPC online learning: Adam step of the critic"/>
+  <arg name="ac4mpc_td_n_step" default="8" description="AC4MPC online learning: return length before bootstrapping"/>
+  <arg name="ac4mpc_td_max_drift" default="0.1" description="AC4MPC online learning: largest relative change of a critic tensor from the exported one (0: unbounded)"/>
+  <arg name="ac4mpc_td_rollback_factor" default="3.0" description="AC4MPC online learning: restore the exported critic and stop when the TD error passes this times its early level (0: off)"/>
+  <arg name="ac4mpc_td_jacobian_coef" default="0.0" description="AC4MPC online learning: weight of the critic's input-Jacobian penalty (as the PPO option)"/>
+  <arg name="ac4mpc_td_max_updates_per_second" default="20.0" description="AC4MPC online learning: the background trainer's pace (CPU load)"/>
   <arg name="direction" default="ccw" description="RL / MPC / AC4MPC modes only: 'ccw' / 'cw', the driving direction (the RL policy was trained for one)"/>
   <arg name="odom_topic" default="/state_estimation/odom" description="RL / MPC / AC4MPC modes only: the state estimate, in any frame. /state_estimation/odom_map is the smooth map-frame one (local odometry plus the corrected map-&gt;odom, from state_estimation's map_odom_node; the simulator does not publish it)"/>
   <arg name="sim_opp" default="False" description="True to remap topics to the simulated opponent ones" />
@@ -41,6 +49,14 @@
         <param name="ac4mpc_eval_correction" value="$(var ac4mpc_eval_correction)"/>
         <param name="ac4mpc_eval_rollout" value="$(var ac4mpc_eval_rollout)"/>
         <param name="ac4mpc_reseed_from_previous" value="$(var ac4mpc_reseed_from_previous)"/>
+        <param name="ac4mpc_learning" value="$(var ac4mpc_learning)"/>
+        <param name="ac4mpc_learning_dir" value="$(var ac4mpc_learning_dir)"/>
+        <param name="ac4mpc_td_lr" value="$(var ac4mpc_td_lr)"/>
+        <param name="ac4mpc_td_n_step" value="$(var ac4mpc_td_n_step)"/>
+        <param name="ac4mpc_td_max_drift" value="$(var ac4mpc_td_max_drift)"/>
+        <param name="ac4mpc_td_rollback_factor" value="$(var ac4mpc_td_rollback_factor)"/>
+        <param name="ac4mpc_td_jacobian_coef" value="$(var ac4mpc_td_jacobian_coef)"/>
+        <param name="ac4mpc_td_max_updates_per_second" value="$(var ac4mpc_td_max_updates_per_second)"/>
         <param name="direction" value="$(var direction)"/>
         <param name="odom_topic" value="$(var odom_topic)"/>
     </node>
