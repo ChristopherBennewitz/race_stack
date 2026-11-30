@@ -254,7 +254,9 @@ def replay(bag, config=None, engine=None, reference_window=0.1):
             if len(live):
                 m = min(np.searchsorted(live[:, 0], t), len(live) - 1)
                 lv = live[m, [4, 6]]
-            rows.append((t, x[3], x[4], x[5], ref_vx[j], ref_vy[j], ref_wz[j],
+            # base_link's sideways speed, as published and as the reference pose moves; the state's is the CoG's
+            vy = x[4] - engine.params.l_r * x[5]
+            rows.append((t, x[3], vy, x[5], ref_vx[j], ref_vy[j], ref_wz[j],
                          vesc[k, 4] + config.speed_bias, vesc[k, 6], lv[0], lv[1], *model.Hx_pose(x)))
     stats = {'nis': nis, 'nll': nll, 'count': count}
     return np.array(rows), stats
