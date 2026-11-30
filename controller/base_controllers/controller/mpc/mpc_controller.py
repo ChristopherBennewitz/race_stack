@@ -137,6 +137,7 @@ class MPC_Controller:
         self.lateral_error = float('nan')
         self._failures_reported = 0
         self._solve_seconds = None  # smoothed duration of the last solves, None until one has been timed
+        self.delay_predictor = None  # `use_model_delay_prediction`; None: constant velocity
         self.recovery = None  # the multi-point turn for a car that stopped inside the track margin, if configured
         self._recovery_settings = None
         self.learning = None  # the critic's recording / online learning (`configure_critic_learning`), AC4MPC only
@@ -241,6 +242,8 @@ class MPC_Controller:
 
     def reset(self):
         """Forgets the plan and the command history, e.g. after the state estimate was missing for a while."""
+        if self.delay_predictor is not None:
+            self.delay_predictor.reset()
         if self.recovery is not None:
             self.recovery.reset()
         self._interrupt_learning()
@@ -279,6 +282,29 @@ class MPC_Controller:
     def report_applied(self, steer, speed):
         """The command the actuation manager applied during the last control period."""
         self.mpc.report_applied(steer, speed)
+        if self.delay_predictor is not None:
+            self.delay_predictor.report(steer, speed)
+
+    def use_model_delay_prediction(self):
+        """Makes `advance_state` step the MPC's model with the applied commands instead of holding the velocities."""
+        try:
+            from progress_mpc.delay import DelayPredictor
+        except ImportError as e:
+            raise RuntimeError("model delay prediction needs a progress_mpc with progress_mpc.delay: "
+                               "update the submodule and rebuild") from e
+        planner = self.mpc
+        if not hasattr(planner, 'model_step'):  # the AC4MPC planner: the same model through the plain MPC's export
+            from progress_mpc import ProgressMpc
+            planner = ProgressMpc()
+        self.delay_predictor = DelayPredictor(planner)
+
+    def advance_state(self, x, y, yaw, vx, vy, yaw_rate, lag):
+        """``(x, y, yaw, vx, vy, yaw_rate)`` of the centre-of-gravity state `lag` seconds later."""
+        if self.delay_predictor is None:
+            x, y, yaw = extrapolate_state(x, y, yaw, vx, vy, yaw_rate, lag)
+            return x, y, yaw, vx, vy, yaw_rate
+        state = self.delay_predictor.predict((x, y, yaw, vx, vy, yaw_rate), lag, self.mpc.steer_estimate)
+        return tuple(float(value) for value in state[:6])
 
     def main_loop(self, x, y, yaw, vx, vy, yaw_rate):
         """The next (speed, steer) for the centre-of-gravity state in the map frame (body-frame velocities)."""

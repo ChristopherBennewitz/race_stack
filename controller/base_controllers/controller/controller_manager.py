@@ -30,7 +30,7 @@ from controller.map import MAP_Controller
 from controller.pp import PP_Controller
 from controller.ftg import FTG_Controller
 from controller.frames import pose_in_frame
-from controller.mpc.mpc_controller import base_link_to_cog, extrapolate_state
+from controller.mpc.mpc_controller import base_link_to_cog
 from rcl_interfaces.msg import ParameterValue, ParameterType, ParameterDescriptor, FloatingPointRange, IntegerRange, SetParametersResult
 from tf_transformations import quaternion_from_euler
 from tf2_ros import Buffer, TransformListener
@@ -536,6 +536,13 @@ class Controller(Node):
         self.mpc_compute_lag_adaptive = self.get_parameter_or(
             'mpc_compute_lag_adaptive', Parameter('mpc_compute_lag_adaptive', value=True)).value
         self.mpc_apply_lag = self.get_parameter_or('mpc_apply_lag_s', Parameter('mpc_apply_lag_s', value=0.0012)).value
+        prediction = self.get_parameter_or(
+            'mpc_delay_prediction', Parameter('mpc_delay_prediction', value='constant_velocity')).value
+        if prediction not in ('constant_velocity', 'model'):
+            raise ValueError(f"mpc_delay_prediction must be 'constant_velocity' or 'model', got {prediction!r}")
+        if prediction == 'model':
+            self.progress_controller.use_model_delay_prediction()
+        self.get_logger().info(f"MPC delay prediction: {prediction}")
         self.init_mpc_recovery()
         if ac4mpc:
             self.init_critic_learning()
@@ -849,21 +856,21 @@ class Controller(Node):
         self.progress_controller.note_odom_age(self.odom_age)
         # The EKF's velocity is that of base_link, so its sideways part is the CoG's minus l_r * yaw_rate.
         x, y, vy = base_link_to_cog(x, y, yaw, twist.linear.y, twist.angular.z, self.mpc_cog_offset)
-        if self.mpc_latency_comp:
-            compute_lag = self.mpc_compute_lag
-            if self.mpc_compute_lag_adaptive:
-                compute_lag = self.progress_controller.compute_lag(self.mpc_apply_lag, self.mpc_compute_lag)
-            lag = self.mpc_state_lag + min(max(self.odom_age, 0.0), self.rl_max_odom_age) + compute_lag
-            x, y, yaw = extrapolate_state(x, y, yaw, twist.linear.x, vy, twist.angular.z, lag)
-
         # The command issued last cycle has now been applied for one period.
         if self.progress_controller.last_cmd is not None:
             steer, speed = self.progress_controller.last_cmd
             if self.applied_cmd is not None and (self.get_clock().now() - self.applied_cmd[2]).nanoseconds * 1e-9 < 0.2:
                 steer, speed = self.applied_cmd[:2]
             self.progress_controller.report_applied(steer, speed)
-        speed, steer = self.progress_controller.main_loop(x, y, yaw, twist.linear.x, vy, twist.angular.z)
-        self.publish_mpc_markers(x, y, yaw, twist.linear.x, speed, steer)
+        vx, yaw_rate = twist.linear.x, twist.angular.z
+        if self.mpc_latency_comp:  # after the report: the model prediction holds the command applied last
+            compute_lag = self.mpc_compute_lag
+            if self.mpc_compute_lag_adaptive:
+                compute_lag = self.progress_controller.compute_lag(self.mpc_apply_lag, self.mpc_compute_lag)
+            lag = self.mpc_state_lag + min(max(self.odom_age, 0.0), self.rl_max_odom_age) + compute_lag
+            x, y, yaw, vx, vy, yaw_rate = self.progress_controller.advance_state(x, y, yaw, vx, vy, yaw_rate, lag)
+        speed, steer = self.progress_controller.main_loop(x, y, yaw, vx, vy, yaw_rate)
+        self.publish_mpc_markers(x, y, yaw, vx, speed, steer)
         return speed, steer
 
     def publish_mpc_markers(self, x, y, yaw, vx, speed, steer):
