@@ -90,7 +90,8 @@ USER $USER
 ADD .install_utils/bashrc/ /tmp/.install_utils/
 RUN echo "export USERNAME=$USER" >> /home/$USER/.bashrc &&\
     cat /tmp/.install_utils/.bashrc_git >> /home/$USER/.bashrc &&\
-    echo '[ -f ~/ws/src/race_stack/.install_utils/bashrc/.bashrc_forzaeth ] && source ~/ws/src/race_stack/.install_utils/bashrc/.bashrc_forzaeth' >> /home/$USER/.bashrc
+    echo '[ -f ~/ws/src/race_stack/.install_utils/bashrc/.bashrc_forzaeth ] && source ~/ws/src/race_stack/.install_utils/bashrc/.bashrc_forzaeth' >> /home/$USER/.bashrc &&\
+    mkdir -p /home/$USER/.vscode-server/extensions /home/$USER/.persist
 
 USER root
 # Clean up

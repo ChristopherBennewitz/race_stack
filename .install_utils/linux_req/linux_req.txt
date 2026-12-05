@@ -33,3 +33,4 @@ ros-humble-joy-linux
 pybind11-dev
 cmake
 ros-humble-image-transport-plugins
+ros-humble-foxglove-bridge
