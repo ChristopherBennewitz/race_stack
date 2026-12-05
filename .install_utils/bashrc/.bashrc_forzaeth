@@ -5,3 +5,12 @@ source /home/$USERNAME/ws/install/setup.bash
 alias sauce='source /opt/ros/${ROS_DISTRO}/setup.bash && source /home/${USERNAME}/ws/install/setup.bash && { [ -f /opt/basalt_ws/install/setup.bash ] && source /opt/basalt_ws/install/setup.bash; true; }'
 alias scripz='cd /home/${USERNAME}/ws/src/race_stack/stack_master/scripts'
 alias zenoh='cd /home/${USERNAME}/ws/src/race_stack/stack_master/scripts && ./run_zenoh.sh'
+
+# Build and clean the workspace from any directory (the .vscode scripts cd into ~/ws themselves), then re-source it.
+#   cbuild [pkg]        Release build (RelWithDebInfo), symlink install; with pkg only it and its dependencies
+#   cbuild_debug [pkg]  the same as a Debug build
+#   cclean [pkg...]     remove the build/install of the given packages, or clean the whole workspace
+# cclean also makes a package configure from scratch, e.g. after changing RACECAR_VERSION: cclean progress_mpc && cbuild
+cbuild() { "/home/${USERNAME}/ws/src/race_stack/.vscode/build.sh" Release "$@"; sauce; }
+cbuild_debug() { "/home/${USERNAME}/ws/src/race_stack/.vscode/build.sh" Debug "$@"; sauce; }
+cclean() { "/home/${USERNAME}/ws/src/race_stack/.vscode/clean.sh" "$@"; }

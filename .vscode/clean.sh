@@ -2,6 +2,8 @@
 set -e
 
 BASES="--build-base $HOME/ws/build --install-base $HOME/ws/install --log-base $HOME/ws/log"
+# colcon finds the packages under the current directory, so work from the workspace wherever this is called from
+cd ~/ws
 
 if [ -z "$1" ]; then
     # file-filter mode: keeps .gitkeep at the base roots and the f110_gym build, leaves empty dirs behind

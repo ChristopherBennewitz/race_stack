@@ -3,19 +3,19 @@ set -e
 
 source /opt/ros/$ROS_DISTRO/setup.bash
 
-if [ $1 = "Debug" ]; then
+if [ "$1" = "Debug" ]; then
     BUILD_TYPE=$1
-elif [ $1 = "Release" ]; then
+elif [ "$1" = "Release" ]; then
     BUILD_TYPE=RelWithDebInfo
 else
-    echo "$1 not recognised. Choose 'Debug' or 'Release'."
-    exit
+    echo "'$1' not recognised. Choose 'Debug' or 'Release'."
+    exit 1
 fi
 
 PACKAGES=""
 if [ -z "$2" ]; then
     SYMLINK="--symlink-install"
-elif [ $2 = "no-symlink" ]; then
+elif [ "$2" = "no-symlink" ]; then
     SYMLINK=""
     if [ -n "$3" ]; then
         PACKAGES="--packages-up-to $3"
