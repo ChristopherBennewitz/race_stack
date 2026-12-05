@@ -87,7 +87,7 @@ def track_envelope(xy, d_left, d_right, clearance):
 
 
 def make_ac4mpc(policy, mode='full', value_weight=0.2, reinit_period=5, eval_correction=0.0, eval_rollout=0,
-                threads=True, torch_threads=1, track_spacing=0.1, reseed_from_previous=False):
+                threads=True, torch_threads=1, track_spacing=0.1, reseed_from_previous=False, rti_iterations=1):
     """The C++ AC4MPC (actor and critic guided progress MPC) for `MPC_Controller`'s `planner`.
 
     `policy` is the TorchScript module the sim repo's ``scripts/export_policy.py`` writes from a PPO checkpoint; it must
@@ -104,7 +104,7 @@ def make_ac4mpc(policy, mode='full', value_weight=0.2, reinit_period=5, eval_cor
     return Ac4Mpc(policy, mode=mode, value_weight=value_weight, reinit_period=reinit_period,
                   eval_correction=eval_correction, eval_rollout=eval_rollout, threads=threads,
                   torch_threads=torch_threads, track_spacing=track_spacing,
-                  reseed_from_previous=reseed_from_previous)
+                  reseed_from_previous=reseed_from_previous, rti_iterations=rti_iterations)
 
 
 def check_solver_car(planner, racecar_version):
@@ -134,14 +134,14 @@ class MPC_Controller:
     `progress_mpc.Ac4Mpc` (see `make_ac4mpc`), whose plan, command and diagnostics the rest of this class treats alike.
     """
 
-    def __init__(self, direction, logger, track_spacing=0.1, clock=time.monotonic, planner=None):
+    def __init__(self, direction, logger, track_spacing=0.1, clock=time.monotonic, planner=None, rti_iterations=1):
         if planner is None:
             try:
                 from progress_mpc import ProgressMpc
             except ImportError as e:
                 raise RuntimeError("MPC mode needs the progress_mpc package (it builds against acados; "
                                    "see progress_mpc/README.md)") from e
-            planner = ProgressMpc(track_spacing)
+            planner = ProgressMpc(track_spacing, rti_iterations=rti_iterations)
         self.mpc = planner
         self.direction = direction
         self.last_cmd = None

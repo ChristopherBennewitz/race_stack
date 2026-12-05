@@ -489,7 +489,8 @@ class Controller(Node):
             reinit_period=param('ac4mpc_reinit_period', 5), eval_correction=param('ac4mpc_eval_correction', 0.0),
             eval_rollout=param('ac4mpc_eval_rollout', 0), threads=param('ac4mpc_threads', True),
             torch_threads=param('ac4mpc_torch_threads', 1),
-            reseed_from_previous=param('ac4mpc_reseed_from_previous', False))
+            reseed_from_previous=param('ac4mpc_reseed_from_previous', False),
+            rti_iterations=param('mpc_rti_iterations', 1))
         self.get_logger().info(f"AC4MPC {mode} with {policy}" if policy else f"AC4MPC {mode}: no policy")
         return planner
 
@@ -523,9 +524,14 @@ class Controller(Node):
 
         direction = self.get_parameter_or('direction', Parameter('direction', value='ccw')).value
         self.rl_max_odom_age = self.get_parameter_or('max_odom_age_s', Parameter('max_odom_age_s', value=0.1)).value
+        # SQP-RTI iterations per step (1: plain RTI); later ones refine the plan, a failed one keeps the previous.
+        self.mpc_rti_iterations = self.get_parameter_or(
+            'mpc_rti_iterations', Parameter('mpc_rti_iterations', value=1)).value
         self.progress_controller = MPC_Controller(direction, self.get_logger(),
-                                             planner=self.make_ac4mpc_planner() if ac4mpc else None)
-        self.get_logger().info(check_solver_car(self.progress_controller.mpc, self.racecar_version))
+                                             planner=self.make_ac4mpc_planner() if ac4mpc else None,
+                                             rti_iterations=self.mpc_rti_iterations)
+        self.get_logger().info(check_solver_car(self.progress_controller.mpc, self.racecar_version)
+                               + f", {self.mpc_rti_iterations} SQP-RTI iteration(s) per step")
         # The state the MPC receives is older than the moment its command starts to act: the estimator's lag (measured
         # 6 to 15 ms), the message's age when the cycle starts (measured, from its stamp) and the solve. Moving the state
         # forward by that removed the last crashes in the sim and raised the progress by 10 % (docs/track_clearance.md).

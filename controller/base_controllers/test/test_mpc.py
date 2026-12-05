@@ -66,7 +66,7 @@ class StubMpc:
     has_track = True
     steer_estimate = 0.01
 
-    def __init__(self, spacing=0.1):
+    def __init__(self, spacing=0.1, rti_iterations=1):
         self.stats = {'solve_seconds': 0.004, 'solver_only_seconds': 0.003, 'iterations': 1, 'status': 'Solve_Succeeded',
                       'slack_max': 0.0, 'failures': 0}
         self.plan_world = np.zeros((41, 2))
