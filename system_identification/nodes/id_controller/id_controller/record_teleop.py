@@ -164,7 +164,13 @@ def main() -> None:
             "final_motor_erpm": "/commands/motor/speed",
             "final_servo_position": "/commands/servo/position",
         },
-        "note": "Joystick-driven data; fit from /ackermann_cmd_applied.",
+        "use_vio": os.environ.get("USE_VIO", "false").strip().lower() == "true",
+        "pose_topics": {
+            "slam": "/car_state/pose",
+            "vio": "/basalt/odom",
+        },
+        "note": "Joystick-driven data; fit from /ackermann_cmd_applied. With use_vio, fit to the VIO pose "
+                "(extract_bags.py --pose-source vio): /car_state/pose follows the EKF between scan matches.",
     })
 
     if _keep_recording():

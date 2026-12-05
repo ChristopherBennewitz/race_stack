@@ -26,7 +26,7 @@
   <arg name="record_bag" default="False" description="True to record a rosbag next to the controller (RL / MPC / AC4MPC: model accuracy, latencies, sysid data)" />
   <arg name="bag_dir" default="$(env HOME)/sysid_bags" description="Directory the bag folder is created in" />
   <arg name="bag_name" default="" description="Bag folder name; empty gives the mode and a timestamp" />
-  <arg name="bag_topics" default="/tf /tf_static /sensors/core /sensors/imu/raw /imu /odom /car_state/pose /state_estimation/odom /state_estimation/odom_map /state_estimation/odom_map_jumps /state_estimation/diagnostics /ackermann_cmd_applied /drive /commands/servo/position /commands/motor/speed /centerline_waypoints /global_waypoints /controller/diagnostics /controller/mpc/markers" description="Space separated topics to record; append /scan if the lidar is wanted (large)" />
+  <arg name="bag_topics" default="/tf /tf_static /sensors/core /sensors/imu/raw /imu /odom /car_state/pose /state_estimation/odom /state_estimation/odom_map /state_estimation/odom_map_jumps /state_estimation/diagnostics /ackermann_cmd_applied /drive /commands/servo/position /commands/motor/speed /centerline_waypoints /global_waypoints /controller/diagnostics /controller/mpc/markers /basalt/odom /basalt/odomimu /camera/camera/imu" description="Space separated topics to record; append /scan if the lidar is wanted (large). The /basalt and /camera topics are the VIO (USE_VIO=true, NUC6): the EKF-free pose the sysid fits to there; on cars without VIO they are simply not recorded" />
 
   <!--  launch L1 controller -->
   <group>

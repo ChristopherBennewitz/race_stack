@@ -34,6 +34,8 @@ silently ruined a recording before:
 """
 from __future__ import annotations
 
+import os
+
 import rclpy
 from ackermann_msgs.msg import AckermannDriveStamped
 from geometry_msgs.msg import PoseStamped
@@ -48,7 +50,16 @@ from std_msgs.msg import Float64
 #: current and voltage, /sensors/imu/raw the IMU, /car_state/pose the SLAM pose (TF map -> base_link).
 #: /scan and /tf let SLAM be re-run offline (Cartographer is fed the state estimator's odometry, so
 #: its live pose is not independent of it). /state_estimation/odom is the state estimator's output,
-#: kept for EKF replay and latency checks only. /tf_static carries the IMU and lidar mounting.
+#: kept for EKF replay and latency checks only. /tf_static carries the IMU, lidar and camera mounting.
+#: With VIO (USE_VIO=true, NUC6) the bag also gets the Basalt pose, the reference the fit uses there
+#: because it is free of the EKF (f1tenth_parallel_sim: extract_bags.py --pose-source vio): /basalt/odom
+#: in base_link, the raw /basalt/odomimu in the camera-IMU frame, and the camera IMU itself, so the
+#: base_link conversion (basalt_to_ekf_node) can be redone offline. On cars without VIO they stay empty.
+VIO_TOPICS = (
+    "/basalt/odom",
+    "/basalt/odomimu",
+    "/camera/camera/imu",
+)
 BAG_TOPICS = (
     "/car_state/pose",
     "/odom",
@@ -64,6 +75,7 @@ BAG_TOPICS = (
     "/drive",
     "/teleop",
     "/joy",
+    *VIO_TOPICS,
 )
 #: Topics that must be producing data before a take starts. /drive and /teleop
 #: are required to be silent, so neither belongs here.
@@ -78,6 +90,9 @@ LIVE_TOPICS = {
     "/commands/motor/speed": Float64,
     "/ackermann_cmd_applied": AckermannDriveStamped,
 }
+#: With VIO the take is fitted to the Basalt pose, so it must be running too.
+if os.environ.get("USE_VIO", "false").strip().lower() == "true":
+    LIVE_TOPICS["/basalt/odom"] = Odometry
 
 DEADMAN_BUTTON = 5
 HUMAN_DEADMAN_BUTTON = 4
