@@ -16,9 +16,9 @@
   <arg name="ac4mpc_learning" default="off" description="AC4MPC mode only: off / record (log the critic's TD stream for offline fine-tuning) / online (learn the critic while driving, within guards) / both"/>
   <arg name="ac4mpc_learning_dir" default="~/ac4mpc_learning" description="AC4MPC critic learning: where the recording and the learned critic (critic_td.ts) go"/>
   <arg name="ac4mpc_td_lr" default="1e-5" description="AC4MPC online learning: Adam step of the critic"/>
-  <arg name="ac4mpc_td_n_step" default="8" description="AC4MPC online learning: return length before bootstrapping"/>
+  <arg name="ac4mpc_td_n_step" default="4" description="AC4MPC online learning: return length before bootstrapping (control steps: 0.2 s at 20 Hz)"/>
   <arg name="ac4mpc_td_max_drift" default="0.1" description="AC4MPC online learning: largest relative change of a critic tensor from the exported one (0: unbounded)"/>
-  <arg name="ac4mpc_td_rollback_factor" default="3.0" description="AC4MPC online learning: restore the exported critic and stop when the TD error passes this times its early level (0: off)"/>
+  <arg name="ac4mpc_td_rollback_factor" default="3.0" description="AC4MPC online learning: restore the exported critic and stop when its TD error passes this times the exported critic's on the same transitions (0: off)"/>
   <arg name="ac4mpc_td_jacobian_coef" default="0.0" description="AC4MPC online learning: weight of the critic's input-Jacobian penalty (as the PPO option)"/>
   <arg name="ac4mpc_td_max_updates_per_second" default="20.0" description="AC4MPC online learning: the background trainer's pace (CPU load)"/>
   <arg name="direction" default="ccw" description="RL / MPC / AC4MPC modes only: 'ccw' / 'cw', the driving direction (the RL policy was trained for one)"/>

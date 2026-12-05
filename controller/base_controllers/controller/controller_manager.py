@@ -508,7 +508,7 @@ class Controller(Node):
             return
         if param('ac4mpc_mode', 'full') == 'vanilla':
             raise ValueError("ac4mpc_learning needs a critic: ac4mpc_mode 'vanilla' has none")
-        learner = {'lr': param('ac4mpc_td_lr', 1e-5), 'n_step': param('ac4mpc_td_n_step', 8),
+        learner = {'lr': param('ac4mpc_td_lr', 1e-5), 'n_step': param('ac4mpc_td_n_step', 4),
                    'max_drift': param('ac4mpc_td_max_drift', 0.1),
                    'rollback_factor': param('ac4mpc_td_rollback_factor', 3.0),
                    'jacobian_coef': param('ac4mpc_td_jacobian_coef', 0.0),
