@@ -16,7 +16,7 @@ from torch import nn  # noqa: E402
 from controller.mpc.critic_learning import CriticLearning  # noqa: E402
 from controller.mpc.mpc_controller import MPC_Controller, track_geometry  # noqa: E402
 
-N_WAYPOINTS, HISTORY, CONTROL_DT = 10, 4, 0.025
+N_WAYPOINTS, HISTORY, CONTROL_DT = 10, 4, 0.05  # the export's rate (20 Hz)
 REWARD = [1.0, 3.0, 0.2, 20.0, 0.0, 0.0, 0.0, 0.0]  # progress, wall (weight, margin), crash, smoothness weights
 
 
@@ -225,7 +225,7 @@ def test_the_controller_runs_the_real_ac4mpc_with_recording_and_online_learning(
 
 def test_learning_needs_the_ac4mpc_planner():
     controller = MPC_Controller("ccw", logging.getLogger("test"), planner=type("P", (), {
-        "horizon": 40, "control_dt": 0.025, "speed_max": 8.0, "steer_max": 0.3})())
+        "horizon": 40, "control_dt": 0.05, "speed_max": 8.0, "steer_max": 0.3})())
     with pytest.raises(RuntimeError, match="AC4MPC"):
         controller.configure_critic_learning("policy.ts")
 
