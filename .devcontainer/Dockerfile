@@ -52,13 +52,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     pip3 install --index-url https://pypi.org/simple "setuptools==58.2.0" wheel "cython<3" && \
     SETUPTOOLS_USE_DISTUTILS=stdlib \
     pip3 install --index-url https://pypi.org/simple --no-build-isolation "quadprog~=0.1.11"
-# Optional RL dependencies (PyTorch): RL_TORCH=none|cpu|gpu, set via `make build RL=...`
-ARG RL_TORCH=none
-ARG TORCH_GPU_INDEX_URL=
-ADD ./.install_utils/torch_setup.sh /.install_utils/torch_setup.sh
-ADD ./.install_utils/torch_cpu_req.txt /.install_utils/torch_cpu_req.txt
-ADD ./.install_utils/torch_gpu_req.txt /.install_utils/torch_gpu_req.txt
-RUN chmod +x /.install_utils/torch_setup.sh && TORCH_GPU_INDEX_URL="$TORCH_GPU_INDEX_URL" /.install_utils/torch_setup.sh "$RL_TORCH" "$PLATFORM"
 
 # acados for the progress_mpc package (controller manager's MPC mode); the package skips itself without it
 ADD ./.install_utils/acados_setup.sh /.install_utils/acados_setup.sh
@@ -75,7 +68,8 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     echo /acados/lib > /etc/ld.so.conf.d/acados.conf && ldconfig
 ENV ACADOS_SOURCE_DIR=/acados
 
-# On-Track-SysID with its on_track extra (torch); needs the submodule checked out.
+# CPU PyTorch (RL controller, MPC critic, On-Track-SysID), then On-Track-SysID with its on_track extra; needs the
+# submodule checked out.
 # Torch gets its own layer, so edits to the submodule do not reinstall it.
 ADD ./.install_utils/torch_setup.sh /tmp/torch_setup.sh
 RUN --mount=type=cache,target=/root/.cache/pip \

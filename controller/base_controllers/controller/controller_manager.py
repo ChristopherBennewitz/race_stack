@@ -425,7 +425,7 @@ class Controller(Node):
         try:
             from controller.rl.rl_controller import RL_Controller
         except ImportError as e:
-            raise RuntimeError("RL mode needs PyTorch; build with `make build RL=cpu|gpu`") from e
+            raise RuntimeError("RL mode needs PyTorch, which the docker image installs (.install_utils/torch_setup.sh)") from e
 
         checkpoint = self.get_parameter_or('checkpoint', Parameter('checkpoint', value='')).value
         if not checkpoint:

@@ -95,7 +95,7 @@ ros2 launch controller controller_launch.xml mode:=MAP
 However we suggest to use the launch files present in the `stack_master package`.
 
 ### RL mode (optional)
-`mode:=RL` runs a PPO/RMA policy trained in `f1tenth_parallel_sim`. It needs PyTorch (`make build RL=cpu|gpu`); the classical modes work without it.
+`mode:=RL` runs a PPO/RMA policy trained in `f1tenth_parallel_sim`. It needs PyTorch, which the docker image installs (CPU build, `.install_utils/torch_setup.sh`); the classical modes work without it.
 ```
 ros2 launch controller controller_launch.xml mode:=RL checkpoint:=/path/to/ckpt.pt device:=cpu direction:=ccw
 ```
