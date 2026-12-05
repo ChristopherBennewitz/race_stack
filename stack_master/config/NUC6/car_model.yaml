@@ -1,10 +1,10 @@
-m: 2.7
+m: 2.727 # weighed, 5 Dec 2026
 lf: 0.133
 lr: 0.125
 wheelbase: 0.258 # this is not a free parameter, it is lf + lr
 width_m: 0.2
 
-Iz: 0.05797
+Iz: 0.0256 # bifilar pendulum, 5 Dec 2026 (was 0.05797)
 h_cg: 0.014
 a_max: 3
 a_min: -3

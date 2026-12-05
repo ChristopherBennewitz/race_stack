@@ -1,6 +1,7 @@
 """Tests for the ROS-free parts of the MPC controller."""
 
 import logging
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -420,3 +421,16 @@ def test_make_ac4mpc_says_what_is_missing_when_the_package_has_no_ac4mpc(monkeyp
     monkeypatch.setitem(sys.modules, 'progress_mpc', None)  # not importable at all
     with pytest.raises(RuntimeError, match='libtorch'):
         make_ac4mpc('policy.ts')
+
+
+def test_the_solver_must_be_this_cars():
+    """Another car's compiled model and limits must never drive; the simulator takes whichever was built."""
+    from controller.mpc.mpc_controller import check_solver_car
+
+    nuc7 = SimpleNamespace(car='NUC7')
+    assert 'NUC7' in check_solver_car(nuc7, 'NUC7')
+    assert 'NUC7' in check_solver_car(nuc7, 'SIM')
+    with pytest.raises(RuntimeError, match='exported for NUC7, this car is NUC6'):
+        check_solver_car(nuc7, 'NUC6')
+    with pytest.raises(RuntimeError, match='predates per-car solvers'):
+        check_solver_car(object(), 'NUC6')

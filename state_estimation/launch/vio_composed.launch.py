@@ -6,7 +6,7 @@
 # -----------------------------------------------------------------------------
 import launch
 from launch.substitutions import LaunchConfiguration as LaunchConfig
-from launch.substitutions import PathJoinSubstitution, TextSubstitution
+from launch.substitutions import EnvironmentVariable, PathJoinSubstitution, TextSubstitution
 from launch.actions import DeclareLaunchArgument as LaunchArg
 from launch.actions import OpaqueFunction
 from launch.conditions import IfCondition
@@ -136,8 +136,8 @@ def generate_launch_description():
 
         # --- Basalt / EKF bridge args ---
         LaunchArg('racecar_version',
-                  default_value='NUC6',
-                  description='Selects config/d435_calib_<racecar_version>.json'),
+                  default_value=EnvironmentVariable('RACECAR_VERSION'),
+                  description='Selects config/d435_calib_<racecar_version>.json, the camera calibration of this car'),
         LaunchArg('left_image_topic',
                   default_value=camera_topic('infra1', 'image_rect_raw'),
                   description='Left infra camera raw image topic'),

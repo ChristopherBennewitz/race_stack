@@ -519,12 +519,13 @@ class Controller(Node):
                                "while driving)")
 
     def init_progress_controller(self, ac4mpc=False):
-        from controller.mpc.mpc_controller import MPC_Controller
+        from controller.mpc.mpc_controller import MPC_Controller, check_solver_car
 
         direction = self.get_parameter_or('direction', Parameter('direction', value='ccw')).value
         self.rl_max_odom_age = self.get_parameter_or('max_odom_age_s', Parameter('max_odom_age_s', value=0.1)).value
         self.progress_controller = MPC_Controller(direction, self.get_logger(),
                                              planner=self.make_ac4mpc_planner() if ac4mpc else None)
+        self.get_logger().info(check_solver_car(self.progress_controller.mpc, self.racecar_version))
         # The state the MPC receives is older than the moment its command starts to act: the estimator's lag (measured
         # 6 to 15 ms), the message's age when the cycle starts (measured, from its stamp) and the solve. Moving the state
         # forward by that removed the last crashes in the sim and raised the progress by 10 % (docs/track_clearance.md).

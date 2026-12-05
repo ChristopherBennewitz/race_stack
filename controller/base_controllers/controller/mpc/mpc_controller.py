@@ -107,6 +107,23 @@ def make_ac4mpc(policy, mode='full', value_weight=0.2, reinit_period=5, eval_cor
                   reseed_from_previous=reseed_from_previous)
 
 
+def check_solver_car(planner, racecar_version):
+    """Raises unless `planner` was exported for `racecar_version`; returns the line to log.
+
+    The car's model and limits are compiled into the solver (mpc_core/generated/<car>/, picked from RACECAR_VERSION at
+    build time), so another car's solver would drive with the wrong steering, delays and limits. The race_stack
+    simulator (SIM) takes whichever was built.
+    """
+    car = getattr(planner, 'car', None)
+    if car is None:
+        raise RuntimeError("the progress_mpc build predates per-car solvers: update the submodule and rebuild it")
+    if racecar_version != 'SIM' and car != racecar_version:
+        raise RuntimeError(f"the MPC solver was exported for {car}, this car is {racecar_version}: rebuild progress_mpc "
+                           "with --cmake-clean-cache (it picks RACECAR_VERSION's solver at configure time), or export "
+                           f"one for {racecar_version} (mpc_core/scripts/export_*.py --car {racecar_version})")
+    return f"MPC solver of {car}"
+
+
 class MPC_Controller:
     """Runs the C++ progress MPC (no ROS). Driven by the controller manager at the MPC's control rate.
 

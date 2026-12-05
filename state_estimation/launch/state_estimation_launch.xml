@@ -88,6 +88,7 @@
         <include if="$(var use_vio)"
             file="$(find-pkg-share state_estimation)/launch/vio_composed.launch.py">
             <arg name="viz_flow" value="$(var viz_flow)" />
+            <arg name="racecar_version" value="$(var racecar_version)" />
         </include>
 
         <!-- Carstate Node: /car_state/pose from TF -->

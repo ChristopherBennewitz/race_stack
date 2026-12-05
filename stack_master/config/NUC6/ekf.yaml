@@ -1,0 +1,52 @@
+# Simulator-model EKF of NUC6 (python ekf_node, model_type simulator_single_track_model).
+# Only the entries listed here override the defaults in state_estimation/ekf_node/defaults.py, and those defaults are the
+# NUC2 fit. Mass and yaw inertia are measured on NUC6; everything else is NUC7's (NUC7/ekf.yaml, which explains each
+# value), the same as f1tenth_parallel_sim's configs/nuc6_car.toml. Replace the fitted block once NUC6 has its own sysid
+# (configs/sysid_nuc6.toml there), and keep it in step with configs/nuc6_car.toml.
+# Values must keep a decimal point (ROS reads 4 as an integer and rejects it for a double parameter).
+/**:
+  ros__parameters:
+    # --- measured on NUC6 ---
+    # IMU position along base_link x, from static_transforms.yaml
+    sim_imu_x: 0.07
+    # Resting accelerometer mean (m/s^2) after the static_transforms.yaml rotation: not measured on NUC6 yet (NUC7's was
+    # [-0.04, 0.06]). Measure it at standstill and add a tilt to the imu quaternion in static_transforms.yaml as on NUC7.
+    sim_imu_accel_bias: [0.0, 0.0]
+    # Weighed (2026-12-05).
+    sim_mass: 2.727
+    # Bifilar pendulum (2026-12-05): T = 1.02 s, d = 0.29 m, L = 0.58 m.
+    sim_yaw_inertia: 0.0256
+    # NUC7's: the same wheelbase, 0.258 m, and its CoG split.
+    sim_front_axle_distance: 0.133
+    sim_rear_axle_distance: 0.125
+
+    # --- NUC7's fit (configs/sysid_nuc7.toml), until NUC6 has its own (f1tenth_parallel_sim configs/nuc6_car.toml) ---
+    # CoG height: fitted (0.0587 +- 0.0033 m), the 0.03 m of the first NUC7 sheet did not fit. It is degenerate with the
+    # front/rear drive split (kept at an even 0.5), so read it as the combined load-transfer effect.
+    sim_cg_height: 0.058692
+    sim_steer_gain: 1.142
+    sim_steer_bias: -0.000098195
+    sim_steer_delay: 0.031628
+    # Held at 0.048: the data only fixes steer_delay + steer_latency (~80 ms); 48 ms matches a slow-motion video of the wheels.
+    sim_steer_latency: 0.048
+    sim_speed_delay: 0.0
+    sim_drive_gain: 7.8858
+    sim_brake_gain: 7.0114
+    sim_front_B: 29.442
+    sim_front_C: 1.0
+    sim_front_D: 0.46529
+    sim_front_E: 0.0
+    sim_rear_B: 11.046
+    sim_rear_C: 1.0
+    sim_rear_D: 0.65949
+    sim_rear_E: 0.0
+    # sim_front_drive_frac, sim_constraint_time_constant, sim_blend_center, sim_slip_speed_regularizer keep the defaults
+    # (0.5, 0.03, 0.6, 0.1), as in the fit.
+
+    # The accelerometer's own lag: NUC7's, whose IMU runs at 200 Hz (see NUC7/ekf.yaml).
+    sim_imu_accel_lag: 0.0
+
+    # --- noise model: NUC7's tuned one (see NUC7/ekf.yaml), not checked on NUC6 ---
+    sim_R_imu: [0.1, 0.0009, 0.3156, 1.9656]
+    sim_R_vesc: [1000000.0, 1000000.0, 1000000.0, 0.0225, 100.0, 1.311]
+    sim_Q: [0.0006241, 0.00000333, 0.00004352, 0.08194, 0.03153, 0.4669, 0.01102]

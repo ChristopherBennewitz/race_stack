@@ -33,8 +33,9 @@ ackermann_to_vesc_node:
 actuation_manager:
   ros__parameters:
     # Limits are in controller-facing units: m/s, m/s^2, radians and rad/s.
-    speed_min: -14.3739583333
-    speed_max: 14.3760416667
+    # Capped at 8 m/s like NUC7 (the VESC allows 14.37); the MPC exported for NUC6 plans up to this.
+    speed_min: -8.0
+    speed_max: 8.0
     max_acceleration: 2.5
     max_deceleration: 2.5
     steering_min: -0.5007
