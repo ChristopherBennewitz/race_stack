@@ -1,4 +1,4 @@
-# VESC IMU calibration, used by imu_to_base_node (state_estimation_launch.xml)
+# VESC IMU calibration, used by imu_to_base_node (sensors/imu_to_base, state_estimation_launch.xml)
 imu_to_base:
   ros__parameters:
     # constant gyro offset [x, y, z] in rad/s, in the IMU's own frame; subtracted before rotating into base_link.

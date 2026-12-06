@@ -23,7 +23,7 @@
         <!-- VESC IMU rotated into base_link, synchronously (imu_transformer reorders messages at
         startup,
              which cartographer refuses). Input of the EKF, so it lives here and not in the driver bringup. -->
-        <node pkg="state_estimation" exec="imu_to_base_node" name="imu_to_base">
+        <node pkg="imu_to_base" exec="imu_to_base_node" name="imu_to_base">
             <param name="input_topic" value="/sensors/imu/raw" />
             <param name="output_topic" value="/imu" />
             <param name="target_frame" value="base_link" />
