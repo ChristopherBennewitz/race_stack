@@ -161,3 +161,30 @@ def test_pose_measurement_is_the_rear_axle_behind_the_cog():
     numeric = np.column_stack([(model.Hx_pose(state + eps * e) - model.Hx_pose(state - eps * e)) / (2 * eps)
                                for e in np.eye(7)])
     np.testing.assert_allclose(model.HJacobian_pose(state), numeric, atol=1e-6)
+
+
+def test_velocity_measurement_is_the_rear_axle_velocity_in_the_body_frame():
+    model = make_model()
+    state = np.array([1.0, 2.0, 0.7, 3.0, 0.1, 0.5, 0.05])
+    np.testing.assert_allclose(model.Hx_velocity(state), [3.0, 0.1 - model.params.l_r * 0.5], atol=1e-12)
+    eps = 1e-6
+    numeric = np.column_stack([(model.Hx_velocity(state + eps * e) - model.Hx_velocity(state - eps * e)) / (2 * eps)
+                               for e in np.eye(7)])
+    np.testing.assert_allclose(model.HJacobian_velocity(state), numeric, atol=1e-6)
+
+
+def test_history_interpolates_the_velocity_at_a_past_time():
+    history = PredictionHistory(accel_lag=0.05)
+    for k in range(101):  # speeding up at 1 m/s^2, sliding at a constant 0.2 m/s, recorded at 100 Hz
+        history.record(k * 0.01, [0.0, 0.0, 0.0], [0.0, 0.0], [k * 0.01, 0.2])
+    np.testing.assert_allclose(history.velocity_at(0.305), [0.305, 0.2], atol=1e-12)  # a VIO stamp between ticks
+    np.testing.assert_allclose(history.velocity_at(5.0), [1.0, 0.2])  # past the newest: held
+    assert history.velocity_at(-0.1) is None  # older than the history: the VIO measurement is dropped
+
+
+def test_history_without_velocities_has_none_to_give():
+    history = PredictionHistory(accel_lag=0.05)
+    history.record(0.0, [0.0, 0.0, 0.0], [0.0, 0.0])
+    history.record(0.01, [0.0, 0.0, 0.0], [0.0, 0.0])
+    assert history.velocity_at(0.005) is None
+    np.testing.assert_allclose(history.pose_at(0.005), [0.0, 0.0, 0.0])

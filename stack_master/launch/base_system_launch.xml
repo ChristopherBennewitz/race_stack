@@ -10,6 +10,7 @@
   <arg name="custom_ekf" default="False" description="True runs state_estimation's python ekf_node, False robot_localization" />
   <arg name="ekf_model_type" default="simulator_single_track_model" description="Model of the python ekf_node; only read when custom_ekf:=True" />
   <arg name="use_vio" default="$(env USE_VIO false)" description="Run RealSense camera + Basalt VIO (set via USE_VIO in .env)" />
+  <arg name="ekf_use_vio" default="$(var use_vio)" description="custom_ekf:=True: fuse the VIO velocity in the python ekf_node (simulator model only). Defaults to use_vio" />
   <arg name="viz_flow" default="False" description="Publish /basalt/flow_image with tracked VIO features" />
 
   <!-- Maps are read straight from $MAPS_DIR (not installed), so edits need no rebuild. -->
@@ -45,6 +46,7 @@
       <arg name="custom_ekf" value="$(var custom_ekf)" />
       <arg name="ekf_model_type" value="$(var ekf_model_type)" />
       <arg name="use_vio" value="$(var use_vio)" />
+      <arg name="ekf_use_vio" value="$(var ekf_use_vio)" />
       <arg name="viz_flow" value="$(var viz_flow)" />
     </include>
   </group>

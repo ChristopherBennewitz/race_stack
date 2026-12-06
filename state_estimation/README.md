@@ -63,7 +63,8 @@ model in `f1tenth_parallel_sim`; it estimates
 commands as inputs. The transition, its Jacobian, and both measurement
 Jacobians are all derived from one CasADi graph (`ca.jacobian`), so the
 Jacobians used by the filter can never drift out of sync with the model that
-is actually stepped forward. VIO is intentionally not integrated. The nominal
+is actually stepped forward. With `use_vio:=true` (launch: `ekf_use_vio`, defaulting to `use_vio`) it also fuses
+the VIO body velocity, compared with the estimate at the camera frame's stamp (`docs/ekf_formulation.md`). The nominal
 vehicle and tire values are ROS parameters, defaulting to the simulator's
 `f1tenth_car.toml`; override them per car in a launch file rather than relying
 on an external configuration package.

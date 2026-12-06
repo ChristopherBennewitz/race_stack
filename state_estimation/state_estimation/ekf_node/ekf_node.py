@@ -21,7 +21,7 @@ from . import defaults, diag_ros, models
 from .diagnostics import is_moving
 from .models import CommandDelay, SimulatorSingleTrackModel, VehicleModelParams
 from .prediction_history import PredictionHistory
-from .sensors import ImuSensor, OdomSensor
+from .sensors import ImuSensor, OdomSensor, VioVelocitySensor
 
 
 class EkfNode(Node):
@@ -31,7 +31,7 @@ class EkfNode(Node):
     Measurement data used:
         - IMU: [psi, vpsi, ax, ay]
         - VESC: [x, y, psi, vx, vy, vpsi]
-        - VIO: [x, y, psi, vx, vy, vpsi]
+        - VIO (optional, use_vio, simulator model only): base_link [vx, vy]
         - ACKERMANN: [accel, steer_angle]
 
     The filter knows nothing of SLAM: its odometry lives in the ``odom`` frame, is smooth and drifts, and is the
@@ -52,12 +52,12 @@ class EkfNode(Node):
         self.declare_parameter('odom_topic', '/state_estimation/odom')
         self.declare_parameter('imu_topic', '/imu')
         self.declare_parameter('vesc_topic', '/odom')
+        self.declare_parameter('use_vio', False)  # fuse the VIO velocity (only with the simulator model)
         self.declare_parameter('vio_topic', '/basalt/odom')
         self.declare_parameter('send_transform', False)
         self.declare_parameter('frame_id', 'odom')  # the frame the published odometry is in
         self.declare_parameter('R_imu', rclpy.Parameter.Type.DOUBLE_ARRAY)
         self.declare_parameter('R_vesc', rclpy.Parameter.Type.DOUBLE_ARRAY)
-        self.declare_parameter('R_vio', rclpy.Parameter.Type.DOUBLE_ARRAY)
         self.declare_parameter('Q', rclpy.Parameter.Type.DOUBLE_ARRAY)
 
         # Parameters of model_type 'simulator_single_track_model' (values and their provenance in defaults.py). They
@@ -76,6 +76,7 @@ class EkfNode(Node):
         self.IMU_TOPIC = self.get_parameter('imu_topic').value
         self.VESC_TOPIC = self.get_parameter('vesc_topic').value
         self.VIO_TOPIC = self.get_parameter('vio_topic').value
+        self.use_vio = self.get_parameter('use_vio').value
         
         self.send_transform = self.get_parameter('send_transform').value
         self.frame_id = self.get_parameter('frame_id').value
@@ -90,7 +91,6 @@ class EkfNode(Node):
         prefix = 'sim_' if self.uses_sim_model else ''
         self.R_imu = np.diag(self.get_parameter(prefix + 'R_imu').value)
         self.R_vesc = np.diag(self.get_parameter(prefix + 'R_vesc').value)
-        self.R_vio = np.diag(self.get_parameter('R_vio').value)
         q_values = list(self.get_parameter(prefix + 'Q').value)
         if self.model_type not in ("kinematic_bicycle_model", "simulator_single_track_model") \
                 and len(q_values) == 7:
@@ -148,8 +148,7 @@ class EkfNode(Node):
         self.last_cmd_time = None
 
         # Sensors. Each sensor owns its own subscription, buffering and EKF update.
-        # Adding a new sensor is a single line here. VIO shares the full-odometry
-        # measurement model with the VESC.
+        # Adding a new sensor is a single line here.
         # ``relative=True`` zero-references a sensor to its own first measurement,
         # so it contributes no absolute origin. The IMU needs it: its heading comes
         # from the VESC AHRS and shares no reference with the odometry sources.
@@ -166,10 +165,17 @@ class EkfNode(Node):
             OdomSensor(self, 'vesc', self.VESC_TOPIC, self.R_vesc,
                        self.model.Hx_vesc, self.model.HJacobian_vesc,
                        relative=False),
-            OdomSensor(self, 'vio', self.VIO_TOPIC, self.R_vio,
-                       self.model.Hx_vesc, self.model.HJacobian_vesc,
-                       relative=False),
         ]
+        # VIO: the base_link velocity, compared with the estimate at its camera frame (VioVelocitySensor). That needs
+        # the prediction history, which only the simulator model keeps.
+        if self.use_vio and self.uses_sim_model:
+            self.sensors.append(VioVelocitySensor(self, self.VIO_TOPIC,
+                                                  np.diag(self.get_parameter('sim_R_vio').value),
+                                                  self.prediction_history.velocity_at,
+                                                  self.model.HJacobian_velocity))
+            self.get_logger().info(f"[EKF Node] Fusing the VIO velocity from {self.VIO_TOPIC}")
+        elif self.use_vio:
+            self.get_logger().warn("[EKF Node] use_vio needs model_type simulator_single_track_model; VIO is not fused")
 
         # Control input subscriptions
         if self.uses_sim_model:
@@ -280,6 +286,8 @@ class EkfNode(Node):
         for sensor in self.sensors:
             h = sensor.health
             values = {**h.values(now), 'update_mean_ms': sensor.update_mean_ms, 'update_max_ms': sensor.update_max_ms}
+            if hasattr(sensor, 'dropped'):
+                values['dropped'] = sensor.dropped
             verdict = h.nis_verdict()
             if h.last_receive is None and sensor.name not in self.REQUIRED_SENSORS:
                 level, message = 'ok', f'{sensor.name}: not used (no messages)'
@@ -461,7 +469,8 @@ class EkfNode(Node):
         self.tot_update_mean_ms += (duration_ms - self.tot_update_mean_ms) / self.tot_update_count
 
         if self.uses_sim_model:
-            self.prediction_history.record(now, self.model.Hx_pose(self.ekf.x), self.model.Hx_imu(self.ekf.x, u)[2:])
+            self.prediction_history.record(now, self.model.Hx_pose(self.ekf.x), self.model.Hx_imu(self.ekf.x, u)[2:],
+                                           self.model.Hx_velocity(self.ekf.x))
 
         self.publish_odometry()
 

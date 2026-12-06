@@ -10,6 +10,8 @@
         description="ekf_node model: point_mass_model / kinematic_bicycle_model / single_track_model / simulator_single_track_model" />
     <arg name="global_ekf" default="true"
         description="also publish the map-frame odometry for the controllers (/state_estimation/odom_map): the local odometry plus a smoothly corrected map-&gt;odom" />
+    <arg name="ekf_use_vio" default="$(var use_vio)"
+        description="custom EKF (simulator model): fuse the VIO velocity. Defaults to use_vio; robot_localization fuses /basalt/odom whenever it is published" />
     <arg name="viz_flow" default="False" />
     <arg name="racecar_version" default="$(env RACECAR_VERSION)" />
     <arg name="slam_config_path"
@@ -34,6 +36,7 @@
                 <arg name="custom_ekf" value="$(var custom_ekf)" />
                 <arg name="model_type" value="$(var ekf_model_type)" />
                 <arg name="global_ekf" value="$(var global_ekf)" />
+                <arg name="use_vio" value="$(var ekf_use_vio)" />
             </include>
         </group>
 

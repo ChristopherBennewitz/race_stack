@@ -3,7 +3,7 @@
 Formal specification of `state_estimation/ekf_node` as currently implemented:
 a `filterpy.kalman.ExtendedKalmanFilter` driven by a CasADi-symbolic,
 simulator-matched single-track vehicle model, fused sequentially with IMU and
-VESC odometry. VIO is not integrated.
+VESC odometry, and optionally (`use_vio`) the VIO velocity.
 
 ## 1. State and control
 
@@ -271,6 +271,22 @@ integrates $x, y, \psi$ from zero in its own frame, which would fight the IMU he
 filter's own integration of $v_x$ along it. Only $v_x, v_y, \omega$ are used from this sensor.
 The pose comes from integrating velocity along the IMU-derived heading; Cartographer
 corrects it.
+
+**VIO velocity** (`/basalt/odom` from `basalt_to_ekf_node`, 2-dimensional; only with `use_vio:=true` and the
+simulator model). The body-frame velocity of `base_link`, the rear axle, $l_r$ behind the CoG:
+
+$$
+\mathbf{z}_{\mathrm{vio}} = \begin{bmatrix}v_{x,m} & v_{y,m}\end{bmatrix}^\top,
+\qquad
+h_{\mathrm{vio}}(\mathbf{x}) = \begin{bmatrix}v_x \\ v_y - l_r\,\omega\end{bmatrix}
+$$
+
+A VIO state arrives about 0.3 s after the camera frame it is stamped with, so it is compared with
+$h_{\mathrm{vio}}$ of the estimate **at that stamp**, which `PredictionHistory` keeps for 1 s, and the innovation is
+applied to the present state through the present Jacobian, as for the accelerometer lag. A measurement older than
+the history is dropped (`dropped` in the `ekf_local/vio` diagnostics). Its pose is not fused: Basalt dead-reckons it
+from its own start, a second absolute origin next to the filter's. $R_{\mathrm{vio}}$ = `sim_R_vio`, default
+$\operatorname{diag}(0.05,\,0.01)$: the bridge's own twist covariances, not tuned yet.
 
 ## 5b. Local filter and map-frame output
 

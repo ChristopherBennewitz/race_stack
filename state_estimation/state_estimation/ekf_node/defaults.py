@@ -51,6 +51,9 @@ NOISE = {
     'imu_accel_bias': [0.05, 0.56],
     'imu_accel_lag': 0.05,
     'R_vesc': [1000000.0, 1000000.0, 1000000.0, 0.0225, 100.0, 0.8382],  # x, y, yaw, vx, vy, yaw rate
+    # base_link vx, vy of the VIO (only with use_vio): basalt_to_ekf_node's twist covariances, which robot_localization
+    # fuses too. Not tuned: compare the 'vio' NIS on /state_estimation/diagnostics with its expected value 2.
+    'R_vio': [0.05, 0.01],
     'Q': [4.9e-5, 3.6e-5, 0.004351, 0.08596, 0.01918, 0.4135, 0.1037],  # per second, on [x, y, yaw, vx, vy, yaw rate, steer]
     'predict_substep': 0.005,
 }

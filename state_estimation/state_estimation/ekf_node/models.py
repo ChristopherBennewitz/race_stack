@@ -564,6 +564,14 @@ class SimulatorSingleTrackModel:
         self.Hx_pose = lambda state: np.array(_h_pose(state)).flatten()
         self.HJacobian_pose = lambda state: np.array(_H_pose(state)).reshape(3, self.dim_x)
 
+        # Body-frame velocity [vx, vy] of base_link, which the VIO bridge reports: the CoG's, less the lateral
+        # velocity the yaw rate gives the point l_r behind it.
+        h_velocity_sym = ca.vertcat(vx, vy - p.l_r * yaw_rate)
+        _h_velocity = ca.Function('h_velocity', [x_sym], [h_velocity_sym])
+        _H_velocity = ca.Function('H_velocity', [x_sym], [ca.jacobian(h_velocity_sym, x_sym)])
+        self.Hx_velocity = lambda state: np.array(_h_velocity(state)).flatten()
+        self.HJacobian_velocity = lambda state: np.array(_H_velocity(state)).reshape(2, self.dim_x)
+
         H_vesc = np.eye(6, self.dim_x)
         self.Hx_vesc = lambda state: H_vesc @ np.asarray(state, dtype=float).flatten()
         self.HJacobian_vesc = lambda state: H_vesc

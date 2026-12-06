@@ -51,12 +51,13 @@ def generate_launch_description():
                             'imu_topic': LaunchConfiguration('imu_topic'),
                             'vesc_topic': LaunchConfiguration('odom_vesc_topic'),
                             'vio_topic': '/basalt/odom',
+                            # fuse the VIO velocity; simulator model only, its noise is sim_R_vio (defaults.py)
+                            'use_vio': LaunchConfiguration('use_vio'),
                             # robot_localization publishes odom->base_link (publish_tf in ekf.yaml); Cartographer
                             # (provide_odom_frame = false) needs it to publish map->odom, so this node must too.
                             'send_transform': True,
                             'R_imu': [0.1, 0.1, 1000000.0, 1000000.0],
                             'R_vesc': [1, 1, 1, 1, 100, 0.1],
-                            'R_vio': [0.1, 0.1, 0.1, 0.1, 0.1, 1000000.0],
                             'Q': [0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01],
                         }] + ([car_yaml] if car_yaml else []),
                     )]
@@ -90,6 +91,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('custom_ekf', default_value='false'),
         DeclareLaunchArgument('model_type', default_value='point_mass_model'),
+        DeclareLaunchArgument('use_vio', default_value='false',
+                              description='custom EKF: fuse the VIO velocity (/basalt/odom); simulator model only'),
 
         DeclareLaunchArgument('odom_vesc_topic', default_value='/odom'),
         DeclareLaunchArgument('imu_topic', default_value='/imu'),

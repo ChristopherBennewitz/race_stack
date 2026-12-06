@@ -245,3 +245,40 @@ class OdomSensor(Sensor):
              msg.pose.pose.orientation.w]
         __, __, yaw = tft.euler_from_quaternion(q)
         self.data[2] = yaw
+
+
+class VioVelocitySensor(Sensor):
+    """
+    VIO body velocity of base_link (``basalt_to_ekf_node``'s output). Measurement: [vx, vy].
+
+    Only the velocity is fused. The VIO pose is dead-reckoned from its own start, so it would be a second
+    absolute origin next to the filter's; the velocity is what the wheel odometry cannot give (the lateral
+    velocity, and the speed when the wheels slip). A VIO state arrives a few hundred milliseconds after the
+    camera frame it describes, so it is compared with the filter's estimate at the frame's stamp
+    (``velocity_at``, from the node's ``PredictionHistory``), not with the present state; a measurement older than
+    that history is dropped.
+
+    Args:
+        velocity_at: callable t -> estimated base_link [vx, vy] at time t, or None
+        HJacobian:   Jacobian of the base_link velocity in the present state
+    """
+
+    def __init__(self, node, topic, R, velocity_at, HJacobian):
+        super().__init__(node, 'vio', Odometry, topic, 3, R,
+                         lambda x, stamp: velocity_at(stamp), lambda x, stamp: HJacobian(x),
+                         uses_control=True)
+        self.velocity_at = velocity_at
+        self.dropped = 0  # measurements older than the history
+
+    def parse(self, msg):
+        self.data[0] = msg.twist.twist.linear.x
+        self.data[1] = msg.twist.twist.linear.y
+        self.data[2] = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+
+    def update(self, ekf, z, u):
+        """``z`` is [vx, vy, stamp]; the stamp takes the place of the control input in ``Hx`` / ``HJacobian``."""
+        stamp = z[2]
+        if self.velocity_at(stamp) is None:
+            self.dropped += 1
+            return
+        super().update(ekf, z[:2], stamp)
