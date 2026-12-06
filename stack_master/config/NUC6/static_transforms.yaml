@@ -13,9 +13,12 @@ transforms:
       xyz: [0.07, 0.0, 0.05],
       quat: [0.0, 0.0, -0.7071068, 0.7071068],
     }
+  # Camera yaw from driving (2026-12-06, two MPC bags on dubi_06_12): with the earlier 0.009 the VIO's base_link moved
+  # sideways at +0.06..0.10 m/s on straights in both directions, its heading 1.4 deg right of the direction of travel;
+  # 0.009 - 1.4 deg = -0.0154. Bags recorded before this need extract_bags_clean.py --yaw-offset-deg 1.4, later ones 0.
   - {
       parent: base_link,
       child: camera_link,
       xyz: [0.317, 0.018, 0.094],
-      rpy: [-0.03, -0.241, 0.009],
+      rpy: [-0.03, -0.241, -0.0154],
     }
