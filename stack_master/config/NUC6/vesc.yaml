@@ -34,13 +34,13 @@ actuation_manager:
   ros__parameters:
     # Limits are in controller-facing units: m/s, m/s^2, radians and rad/s.
     # Capped at 8 m/s like NUC7 (the VESC allows 14.37); the MPC exported for NUC6 plans up to this.
-    # Acceleration and steering rate as on NUC7.
+    # Acceleration, steering rate and steering range as on NUC7.
     speed_min: -8.0
     speed_max: 8.0
     max_acceleration: 5.0
     max_deceleration: 5.0
-    steering_min: -0.5007
-    steering_max: 0.4744
+    steering_min: -0.3
+    steering_max: 0.3
     max_steering_rate: 4.0
     output_rate: 100.0
     command_timeout: 0.2
