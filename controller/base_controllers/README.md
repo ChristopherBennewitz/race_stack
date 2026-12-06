@@ -253,7 +253,8 @@ collect data for fitting the model:
 ros2 launch controller controller_launch.xml mode:=MPC record_bag:=True            # or via stack_master's time_trials_launch.xml
 ```
 
-- Written to `bag_dir` (default `~/sysid_bags`) as `bag_name` (default `<mode>_<timestamp>`, built by a shell).
+- Written to `bag_dir` (default `race_stack/sysid_bags`, where the sysid controller writes too: `$RACE_STACK_ROOT`, else the parent of
+  `$MAPS_DIR`, which the container sets, else `$HOME`) as `bag_name` (default `<mode>_<timestamp>`, built by a shell).
 - `bag_topics` is the list sysid and the latency tools read (`state_estimation/docs/measured_latencies.md`): `/tf`, `/tf_static`, the
   VESC `/sensors/core`, IMU, `/odom`, the state estimates (`/state_estimation/odom`, `odom_map`, `odom_map_jumps`, diagnostics),
   `/drive`, `/ackermann_cmd_applied`, `/commands/servo/position`, `/commands/motor/speed`, `/controller/diagnostics` (solve time and the

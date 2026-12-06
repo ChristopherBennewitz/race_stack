@@ -25,7 +25,7 @@
   <arg name="odom_topic" default="/state_estimation/odom" description="RL / MPC / AC4MPC modes only: the state estimate, in any frame. /state_estimation/odom_map is the smooth map-frame one (local odometry plus the corrected map-&gt;odom, from state_estimation's map_odom_node; the simulator does not publish it)"/>
   <arg name="sim_opp" default="False" description="True to remap topics to the simulated opponent ones" />
   <arg name="record_bag" default="False" description="True to record a rosbag next to the controller (RL / MPC / AC4MPC: model accuracy, latencies, sysid data)" />
-  <arg name="bag_dir" default="$(env HOME)/sysid_bags" description="Directory the bag folder is created in" />
+  <arg name="bag_dir" default="" description="Directory the bag folder is created in; empty: race_stack/sysid_bags ($RACE_STACK_ROOT, else the parent of $MAPS_DIR, else $HOME), where the sysid controller writes too" />
   <arg name="bag_name" default="" description="Bag folder name; empty gives the mode and a timestamp" />
   <arg name="bag_topics" default="/tf /tf_static /sensors/core /sensors/imu/raw /imu /odom /car_state/pose /state_estimation/odom /state_estimation/odom_map /state_estimation/odom_map_jumps /state_estimation/diagnostics /ackermann_cmd_applied /drive /commands/servo/position /commands/motor/speed /centerline_waypoints /global_waypoints /controller/diagnostics /controller/mpc/markers /basalt/odom /basalt/odomimu /camera/camera/imu" description="Space separated topics to record; append /scan if the lidar is wanted (large). The /basalt and /camera topics are the VIO (USE_VIO=true, NUC6): the EKF-free pose the sysid fits to there; on cars without VIO they are simply not recorded" />
 
@@ -75,7 +75,7 @@
   <!-- bash only to build the timestamp. The snippet goes in through an env var because launch splits `cmd` into words and
        a quote cannot span substitutions; `exec` so the shutdown signal reaches ros2 bag. -->
   <executable cmd="bash -c 'eval $BAG_CMD'" output="screen" if="$(var record_bag)">
-    <env name="BAG_CMD" value="n=$(var bag_name); n=${n:-$(var mode)_`date +%Y%m%d_%H%M%S`}; exec ros2 bag record -o $(var bag_dir)/$n $(var bag_topics)" />
+    <env name="BAG_CMD" value="d=$(var bag_dir); m=${MAPS_DIR%/}; r=${RACE_STACK_ROOT:-${m%/*}}; d=${d:-${r:-$HOME}/sysid_bags}; mkdir -p $d; n=$(var bag_name); n=${n:-$(var mode)_`date +%Y%m%d_%H%M%S`}; echo recording to $d/$n; exec ros2 bag record -o $d/$n $(var bag_topics)" />
   </executable>
 
 </launch>
