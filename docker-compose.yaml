@@ -50,6 +50,10 @@ services:
     restart: "no" # kill the container at reboot
     tmpfs:
       - /tmp
+    volumes:
+      # the repo in the desktop's home, so its file manager and terminal see maps, bags and configs.
+      # The desktop runs as root: files saved from it are owned by root on the host.
+      - ./:/root/race_stack:rw
     environment:
       - USER_ID=1800 # Chosen to not clash on any OS
     ports:
