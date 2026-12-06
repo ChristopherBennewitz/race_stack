@@ -7,6 +7,7 @@
   <arg name="loc_algorithm" default="slam" description="'slam' / 'synpf' to switch localisation algorithm" />
   <arg name="publish_centerline" default="True" description="Publish /centerline_waypoints (needed by rl_controller and the RViz centerline view)" />
   <arg name="rviz" default="False" description="True to open RViz with the map, scan, car pose, centerline and global waypoints" />
+  <arg name="rviz_config" default="head_to_head" description="RViz config in stack_master/viz: 'head_to_head' (everything) or 'light' (10 fps, map, scan, centerline and the MPC plan; much cheaper without a GPU)" />
   <arg name="custom_ekf" default="False" description="True runs state_estimation's python ekf_node, False robot_localization" />
   <arg name="ekf_model_type" default="simulator_single_track_model" description="Model of the python ekf_node; only read when custom_ekf:=True" />
   <arg name="use_vio" default="$(env USE_VIO false)" description="Run RealSense camera + Basalt VIO (set via USE_VIO in .env)" />
@@ -70,7 +71,7 @@
   <!-- optional operator view; the centerline display needs publish_centerline (on by default) -->
   <group if="$(var rviz)">
     <node pkg="rviz2" exec="rviz2" name="base_system_rviz" output="screen"
-          args="-d $(find-pkg-share stack_master)/viz/head_to_head.rviz" />
+          args="-d $(find-pkg-share stack_master)/viz/$(var rviz_config).rviz" />
   </group>
 
   <!-- launch global trajectory republisher via included launch -->
