@@ -3,6 +3,7 @@
     <arg name="LU_table" default="NUC2_hangar_pacejka" />
     <arg name="ctrl_algo" default="MAP" />
     <arg name="record_bag" default="False" description="True to record a rosbag of the controller topics (see controller README)" />
+    <arg name="direction" default="ccw" description="MPC / AC4MPC / RL: driving direction 'ccw' / 'cw' (the MPC reverses the centerline; an RL policy was trained for one)" />
     <arg name="measure" default="False" />
     <arg name="raceline" default="mincurv" description="'mincurv' / 'shortest_path' / 'centerline'" />
     <arg name="sim_opp" default="False" description="True to run the time trials stack as the simulated opponent (remaps topics to the opponent ones)" />
@@ -20,6 +21,7 @@
         <arg name="mode" value="$(var ctrl_algo)" />
         <arg name="sim_opp" value="$(var sim_opp)" />
         <arg name="record_bag" value="$(var record_bag)" />
+        <arg name="direction" value="$(var direction)" />
     </include>
 
     <!-- launch state machine -->
