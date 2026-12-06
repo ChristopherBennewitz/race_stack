@@ -14,7 +14,7 @@ from .models import VehicleModelParams
 # speed_delay before the speed loop. The rest are the nominal values of
 # f1tenth_parallel_sim/configs/f1tenth_car.toml.
 MODEL = {
-    'steer_gain': 1.43527, 'steer_bias': 4.20711e-05,
+    'steer_gain': 1.43527, 'steer_bias': 4.20711e-05, 'steer_asymmetry': 0.0,
     'steer_delay': 0.0458081, 'steer_latency': 0.0441209,
     'speed_delay': 0.0101888,
     'drive_gain': 9.18827, 'brake_gain': 6.51316,
@@ -88,7 +88,7 @@ def vehicle_model_params(get=MODEL.__getitem__):
         Br=get('rear_B'), Cr=get('rear_C'), Dr=get('rear_D'), Er=get('rear_E'),
         front_drive_frac=get('front_drive_frac'), constraint_time_constant=get('constraint_time_constant'),
         blend_center=get('blend_center'), slip_speed_regularizer=get('slip_speed_regularizer'),
-        steer_gain=get('steer_gain'), steer_bias=get('steer_bias'),
+        steer_gain=get('steer_gain'), steer_bias=get('steer_bias'), steer_asymmetry=get('steer_asymmetry'),
         steer_delay=get('steer_delay'), steer_latency=get('steer_latency'), speed_delay=get('speed_delay'),
         drive_gain=get('drive_gain'), brake_gain=get('brake_gain'),
         imu_x=get('imu_x'))

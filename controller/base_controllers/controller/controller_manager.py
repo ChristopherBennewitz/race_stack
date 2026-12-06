@@ -465,7 +465,8 @@ class Controller(Node):
             return
         self.progress_controller.configure_recovery(
             wheelbase, steer_gain, radius=param('mpc_recovery_radius_m', 0.0) or None,
-            speed=param('mpc_recovery_speed_mps', 0.4), clearance=param('mpc_recovery_clearance_m', 0.06))
+            speed=param('mpc_recovery_speed_mps', 0.4), clearance=param('mpc_recovery_clearance_m', 0.06),
+            steer_asymmetry=param('mpc_recovery_steer_asymmetry', 0.0))
         self.get_logger().info("MPC recovery on: the car reverses and turns when it stands inside the track margin")
 
     def make_ac4mpc_planner(self):

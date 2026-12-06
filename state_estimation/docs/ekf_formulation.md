@@ -45,8 +45,8 @@ $m, I_z, l_f, l_r, h_{cg}$ (mass, yaw inertia, axle distances, CoG height);
 front/rear Pacejka coefficients $B_i, C_i, D_i, E_i$ for $i \in \{f, r\}$;
 $\lambda$ = `front_drive_frac`; $T_c$ = `constraint_time_constant`; $v_b$ =
 `blend_center`; $\varepsilon$ = `slip_speed_regularizer`; $\tau$ =
-`steer_latency` (the single steering lag); $T_d$ = `steer_delay`; $k_\delta$, $b_\delta$ =
-`steer_gain`, `steer_bias`; $k_d$, $k_b$ = `drive_gain`, `brake_gain`.
+`steer_latency` (the single steering lag); $T_d$ = `steer_delay`; $k_\delta$, $b_\delta$, $a_\delta$ =
+`steer_gain`, `steer_bias`, `steer_asymmetry`; $k_d$, $k_b$ = `drive_gain`, `brake_gain`.
 Wheelbase $L = l_f + l_r$. Defaults are the simulator's fitted
 `f1tenth_car.toml` values (actuator parameters from `runs/sysid/fit/20261011-151030`, tires from
 `fit_clean/20261004-233031`). Command range/rate limits belong to the actuation
@@ -59,13 +59,19 @@ transition **and** every Jacobian used by the filter are derived from that one
 graph (`ca.jacobian`), so they cannot drift apart from each other.
 
 **Actuators** (mirrors `f1tenth_sim.actuators.ActuatorModel`). The steering
-command, already delayed by $T_d$, maps linearly to a road-wheel target that the wheel
+command, already delayed by $T_d$, maps to a road-wheel target that the wheel
 follows through a first-order lag of time constant $\tau$ (`steer_latency`):
 
 $$
-\delta^\star = k_\delta\,\delta_{\mathrm{cmd}}(t-T_d) + b_\delta, \qquad
+\delta^\star = k_\delta\,\bigl(1 + a_\delta \tanh(\delta_{\mathrm{cmd}}(t-T_d)/w)\bigr)\,\delta_{\mathrm{cmd}}(t-T_d) + b_\delta,
+\qquad
 \dot\delta = \frac{\delta^\star - \delta}{\tau}
 $$
+
+The asymmetry $a_\delta$ makes the gain $k_\delta(1 + a_\delta)$ for left commands and $k_\delta(1 - a_\delta)$ for
+right ones, for a servo linkage that steers unevenly (NUC6: 0.77 left, 0.57 right). The $\tanh$ with width
+$w$ = `STEER_ASYMMETRY_WIDTH` = 0.01 rad keeps the map smooth through zero for the Jacobians; it is the same constant in
+the simulator and `mpc_core`. $a_\delta = 0$ is the linear map.
 
 Drive effort per unit mass is a proportional speed loop, with the gain
 switching where the error is zero (braking gain when $|v_{\mathrm{cmd}}| \le |v_x|$):

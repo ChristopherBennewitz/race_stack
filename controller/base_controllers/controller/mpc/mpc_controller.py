@@ -227,15 +227,15 @@ class MPC_Controller:
         if self.learning is not None:
             self.learning.close()
 
-    def configure_recovery(self, wheelbase, steer_gain, radius=None, speed=0.4, clearance=0.06):
+    def configure_recovery(self, wheelbase, steer_gain, radius=None, speed=0.4, clearance=0.06, steer_asymmetry=0.0):
         """Turns on the multi-point turn for a car that stands still inside the track margin (see ``recovery.py``).
 
         ``wheelbase`` and ``steer_gain`` (road-wheel angle per unit of steering command) are those of the car the MPC was
-        exported for; ``radius`` is the circle that stands for the car (default: the MPC's CoG clearance less its 0.1 m
+        exported for, ``steer_asymmetry`` its left/right split (left gain = steer_gain * (1 + a)); ``radius`` is the circle that stands for the car (default: the MPC's CoG clearance less its 0.1 m
         track margin), ``speed`` the speed in both gears and ``clearance`` how far from the walls the outline stays.
         """
         self._recovery_settings = {'wheelbase': wheelbase, 'steer_gain': steer_gain, 'radius': radius, 'speed': speed,
-                                   'clearance': clearance}
+                                   'clearance': clearance, 'steer_asymmetry': steer_asymmetry}
         self._build_recovery()
 
     def _build_recovery(self):
@@ -247,7 +247,7 @@ class MPC_Controller:
         config = RecoveryConfig(
             wheelbase=settings['wheelbase'], rear_to_cog=self.mpc.cog_offset,
             footprint=tuple((radius * math.cos(a), radius * math.sin(a)) for a in angles),
-            steer_gain=settings['steer_gain'], max_steer=0.93 * self.mpc.steer_max, maneuver_speed=settings['speed'],
+            steer_gain=settings['steer_gain'], steer_asymmetry=settings['steer_asymmetry'], max_steer=0.93 * self.mpc.steer_max, maneuver_speed=settings['speed'],
             clearance=settings['clearance'], handback_clearance=self.mpc.clearance_margin)
         self.recovery = Recovery(config, *track_geometry(*self.track))
 

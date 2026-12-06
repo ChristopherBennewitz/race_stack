@@ -4,6 +4,10 @@ from dataclasses import dataclass
 import casadi as ca
 import numpy as np
 
+# Steering command (rad) over which the left/right gain switch of the simulator model happens; the simulator
+# (f1tenth_sim.actuators) and mpc_core (progress_mpc.constants) use the same value.
+STEER_ASYMMETRY_WIDTH = 0.01
+
 
 class point_mass_model:
     """
@@ -363,6 +367,7 @@ class VehicleModelParams:
     slip_speed_regularizer: float = 0.1
     steer_gain: float = 1.0
     steer_bias: float = 0.0
+    steer_asymmetry: float = 0.0  # left gain = steer_gain * (1 + a), right = steer_gain * (1 - a)
     steer_delay: float = 0.0
     steer_latency: float = 0.1
     speed_delay: float = 0.0
@@ -475,7 +480,10 @@ class SimulatorSingleTrackModel:
 
         # Actuators: first-order steering lag toward the (already delayed) command, proportional speed loop.
         # `accel` is drive effort per unit mass (a force request, F = m * accel), not physical acceleration.
-        steer_target = p.steer_gain * steer_cmd + p.steer_bias
+        # Uneven steering as in the simulator (f1tenth_sim.actuators.steer_target): gain * (1 + a) left, gain * (1 - a)
+        # right, switched smoothly over STEER_ASYMMETRY_WIDTH.
+        steer_target = p.steer_gain * (1.0 + p.steer_asymmetry * ca.tanh(steer_cmd / STEER_ASYMMETRY_WIDTH)) * steer_cmd \
+            + p.steer_bias
         steer_rate = (steer_target - steer) * inv_tau
         speeding_up = vel_cmd**2 > vx**2
         effort = ca.if_else(speeding_up, p.drive_gain, p.brake_gain) * (vel_cmd - vx)

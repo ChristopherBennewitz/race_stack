@@ -239,8 +239,9 @@ EKF state in the map frame and returns a speed and a steering angle for the actu
   pointing against the track), take over and turn it around with reverse and forward arcs (`controller/mpc/recovery.py`), then hand back
   to the MPC. The arcs are checked against the track's walls, nothing else: a car on a track with other objects must not use it unwatched.
   Needs `mpc_recovery_wheelbase_m` and `mpc_recovery_steer_gain` (road-wheel angle per unit of command) of the car the MPC was exported for, with
-  no defaults so that a wrong steering model is never assumed (NUC7: 0.258 and 1.158); optional: `mpc_recovery_radius_m` (the circle that
-  stands for the car, default the MPC's clearance less its 0.1 m margin), `mpc_recovery_speed_mps` (0.4), `mpc_recovery_clearance_m` (0.06).
+  no defaults so that a wrong steering model is never assumed (NUC7: 0.258 and 1.158; NUC6: 0.258, 0.673 and asymmetry 0.151); optional: `mpc_recovery_radius_m` (the circle that
+  stands for the car, default the MPC's clearance less its 0.1 m margin), `mpc_recovery_speed_mps` (0.4), `mpc_recovery_clearance_m` (0.06),
+  `mpc_recovery_steer_asymmetry` (0.0; uneven steering, left gain = steer_gain * (1 + a), the car TOML's `steer_asymmetry`).
   Lost odometry cancels it. `/controller/diagnostics` reports `recovering`, `recoveries` and `recovery_failures`.
 
 ## Recording a bag (MPC, AC4MPC, RL)

@@ -1,8 +1,8 @@
 # Simulator-model EKF of NUC6 (python ekf_node, model_type simulator_single_track_model).
 # Only the entries listed here override the defaults in state_estimation/ekf_node/defaults.py, and those defaults are the
-# NUC2 fit. Mass and yaw inertia are measured on NUC6; everything else is NUC7's (NUC7/ekf.yaml, which explains each
-# value), the same as f1tenth_parallel_sim's configs/nuc6_car.toml. Replace the fitted block once NUC6 has its own sysid
-# (configs/sysid_nuc6.toml there), and keep it in step with configs/nuc6_car.toml.
+# NUC2 fit. Mass and yaw inertia are measured on NUC6, the actuators and tires come from NUC6's own sysid (2026-12-06,
+# f1tenth_parallel_sim configs/sysid_nuc6.toml), the rest is NUC7's (NUC7/ekf.yaml). Keep it in step with
+# configs/nuc6_car.toml there (tests/test_car_configs.py checks it).
 # Values must keep a decimal point (ROS reads 4 as an integer and rejects it for a double parameter).
 /**:
   ros__parameters:
@@ -20,25 +20,30 @@
     sim_front_axle_distance: 0.133
     sim_rear_axle_distance: 0.125
 
-    # --- NUC7's fit (configs/sysid_nuc7.toml), until NUC6 has its own (f1tenth_parallel_sim configs/nuc6_car.toml) ---
+    # --- NUC7's fit (configs/sysid_nuc7.toml) ---
     # CoG height: fitted (0.0587 +- 0.0033 m), the 0.03 m of the first NUC7 sheet did not fit. It is degenerate with the
     # front/rear drive split (kept at an even 0.5), so read it as the combined load-transfer effect.
     sim_cg_height: 0.058692
-    sim_steer_gain: 1.142
-    sim_steer_bias: -0.000098195
-    sim_steer_delay: 0.031628
-    # Held at 0.048: the data only fixes steer_delay + steer_latency (~80 ms); 48 ms matches a slow-motion video of the wheels.
+
+    # --- NUC6's fit (2026-12-06): two MPC drives on dubi_06_12, one per direction ---
+    # NUC6 steers unevenly: left gain = steer_gain * (1 + a) = 0.77, right = steer_gain * (1 - a) = 0.57, and its servo
+    # zero points the wheels 1.3 degrees right.
+    sim_steer_gain: 0.673246
+    sim_steer_bias: -0.0225472
+    sim_steer_asymmetry: 0.15058
+    sim_steer_delay: 0.0154443
+    # Held at NUC7's 0.048 (slow-motion video): the data only fixes steer_delay + steer_latency (~63 ms on NUC6).
     sim_steer_latency: 0.048
-    sim_speed_delay: 0.0
-    sim_drive_gain: 7.8858
-    sim_brake_gain: 7.0114
-    sim_front_B: 29.442
+    sim_speed_delay: 0.0462235
+    sim_drive_gain: 10.5296
+    sim_brake_gain: 6.36086
+    sim_front_B: 7.55938
     sim_front_C: 1.0
-    sim_front_D: 0.46529
+    sim_front_D: 0.466475
     sim_front_E: 0.0
-    sim_rear_B: 11.046
+    sim_rear_B: 10.568
     sim_rear_C: 1.0
-    sim_rear_D: 0.65949
+    sim_rear_D: 0.542431
     sim_rear_E: 0.0
     # sim_front_drive_frac, sim_constraint_time_constant, sim_blend_center, sim_slip_speed_regularizer keep the defaults
     # (0.5, 0.03, 0.6, 0.1), as in the fit.

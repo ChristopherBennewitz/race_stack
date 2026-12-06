@@ -24,6 +24,7 @@
     sim_cg_height: 0.058692
     sim_steer_gain: 1.142
     sim_steer_bias: -0.000098195
+    sim_steer_asymmetry: 0.0  # left gain = steer_gain * (1 + a), right = steer_gain * (1 - a)
     sim_steer_delay: 0.031628
     # Held at 0.048: the data only fixes steer_delay + steer_latency (~80 ms); 48 ms matches a slow-motion video of the wheels.
     sim_steer_latency: 0.048

@@ -46,6 +46,7 @@ class RecoveryConfig:
     rear_to_cog: float
     footprint: tuple[tuple[float, float], ...]
     steer_gain: float = 1.0  # road-wheel angle per unit of steering command
+    steer_asymmetry: float = 0.0  # left gain = steer_gain * (1 + a), right = steer_gain * (1 - a)
     max_steer: float = 0.28  # steering command used for the arcs, rad
     maneuver_speed: float = 0.5  # m/s, in both gears
     stuck_speed: float = 0.05  # standing: slower than this
@@ -116,7 +117,9 @@ class Recovery:
         """
         c = self.config
         distance = np.arange(int(round(c.probe_length / c.step)) + 1) * c.step
-        curvature = math.tan(c.steer_gain * steer) / c.wheelbase
+        # uneven steering as the sim's actuators.steer_target (this file is copied to the car, so no import)
+        gain = c.steer_gain * (1.0 + c.steer_asymmetry * math.tanh(steer / 0.01))
+        curvature = math.tan(gain * steer) / c.wheelbase
         yaw_k = yaw + direction * curvature * distance
         rear = np.array([x, y]) - c.rear_to_cog * np.array([math.cos(yaw), math.sin(yaw)])
         if abs(curvature) < 1e-9:
