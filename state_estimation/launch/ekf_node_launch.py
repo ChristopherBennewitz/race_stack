@@ -66,7 +66,7 @@ def generate_launch_description():
     # map -> odom. Works with either local filter, as it only needs the local odometry and the pose.
     map_odom_node = Node(
                         condition=IfCondition(LaunchConfiguration('global_ekf')),
-                        package='state_estimation',
+                        package='state_transforms',
                         executable='map_odom_node',
                         name='map_odom_node',
                         output='screen',

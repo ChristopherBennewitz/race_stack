@@ -3,18 +3,22 @@
 <package format="3">
   <name>state_transforms</name>
   <version>0.0.0</version>
-  <description>The high-rate coordinate transform nodes of state_estimation in C++: car pose from TF, Basalt VIO to base_link</description>
+  <description>The high-rate coordinate transform nodes of state_estimation in C++: car pose from TF, map-frame odometry, Basalt VIO to base_link</description>
   <maintainer email="contact@forzaeth.ch">ForzaETH</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
   <depend>rclcpp</depend>
+  <depend>diagnostic_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
   <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
   <depend>tf2</depend>
   <depend>tf2_ros</depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

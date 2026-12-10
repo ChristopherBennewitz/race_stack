@@ -139,9 +139,10 @@ not represent.
 
 ### The smooth map-frame output
 
-`map_odom_node` (`ekf_node/map_odom_correction.py`, no ROS) keeps a rigid transform `map <- odom` and its rate, follows
+`map_odom_node` (C++, `utilities/nodes/state_transforms`) keeps a rigid transform `map <- odom` and its rate, follows
 the SLAM pose with a critically damped alpha-beta filter (`tau`, bandwidth 1/tau) and a further short lag on the output
-(`smooth`), and publishes the local odometry through it. Parameters are in `defaults.CORRECTION`;
+(`smooth`), and publishes the local odometry through it. The offline tools replay the same filter in Python
+(`ekf_node/map_odom_correction.py`, parameters in `defaults.CORRECTION`); a change to either, or to the defaults, has to be made in both.
 `misc/ekf_correction_sweep.py` replays the local filter on the bags and reports the corrected output's jitter, distance from the SLAM pose, yaw
 smoothness and velocity accuracy, also over `tau` and `smooth`. On the six takes with independent poses: position jitter
 32 m/s^2 against the local filter's 16, at 5 cm from the SLAM pose (a global EKF that fused the pose had 88 at the same distance, and was removed). Details and the trade-offs: `docs/ekf_formulation.md`, section 5d.

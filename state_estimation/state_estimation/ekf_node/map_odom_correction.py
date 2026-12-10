@@ -1,6 +1,7 @@
 """A map-frame pose that is as smooth as the local odometry: the local pose plus a slowly corrected ``map -> odom``.
 
-No ROS here, so it can be replayed offline. The class holds a rigid 2-D transform ``T`` (``map <- odom``) and its rate
+No ROS here, so it can be replayed offline; on the car the C++ version runs (utilities/nodes/state_transforms,
+map_odom_correction.hpp), so change both together. The class holds a rigid 2-D transform ``T`` (``map <- odom``) and its rate
 of change; the output is ``T`` applied to the local filter's base_link pose, so everything fast (jitter, velocity,
 heading rate) is the local filter's own. Each SLAM pose gives a measurement of ``T`` (the pose composed with the inverse
 of the local pose at the same moment), and ``T`` follows these through a critically damped alpha-beta filter of

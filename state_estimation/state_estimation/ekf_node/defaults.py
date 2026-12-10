@@ -66,7 +66,8 @@ POSE_DELAY = 0.01
 
 
 # The map-frame pose as local odometry plus a low-passed map->odom (MapOdomCorrection). tau is set from
-# misc/ekf_correction_sweep.py; the gate is geometric because there is no filter covariance to normalise with.
+# misc/ekf_correction_sweep.py; the gate is geometric because there is no filter covariance to normalise with. The C++
+# map_odom_node has its own copy of these defaults (state_transforms, map_odom_correction.hpp): change both.
 CORRECTION = {
     'tau': 0.15,  # bandwidth of the correction: ~5 cm from the pose
     'smooth': 0.05,  # extra output lag; takes the per-pose step out of the position (jitter 103 -> 32)
