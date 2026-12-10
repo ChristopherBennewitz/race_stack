@@ -7,7 +7,7 @@ The main launcher for the state estimation components can be found in `state_est
 
 The resulting car state is exposed as:
 - TF `map -> base_link` (and the alias `car_state/base_link`): the car pose from localization.
-- `/car_state/pose`: the same pose as `PoseStamped`, published by `carstate_node` on the physical car (the simulator publishes it directly).
+- `/car_state/pose`: the same pose as `PoseStamped`, published by `carstate_node` (`utilities/nodes/state_transforms`) on the physical car (the simulator publishes it directly).
 - `/state_estimation/odom`: the local EKF's estimate in the `odom` frame (twist in the `base_link` frame). It never sees SLAM; Cartographer starts from it.
 - `/state_estimation/odom_map`: the estimate for the controllers, in the `map` frame, smooth where `map -> odom` jumps (`odom_topic:=/state_estimation/odom_map`). It is published by `map_odom_node`: the local odometry moved into the map frame by a slowly corrected `map -> odom`, so position, heading and the whole twist are as smooth as the local filter's. Turn it off with `global_ekf:=False`.
 - `/car_state/frenet/odom`: pose and velocity in the Frenet frame, published by the `frenet_odom_republisher` node (`utilities/nodes/frenet_odom_republisher`), which combines the TF pose with `/state_estimation/odom`. Launched for both simulation and the physical car by `stack_master/launch/base_system_launch.xml`.
@@ -28,7 +28,7 @@ To watch a replay in RViz instead: `ros2 launch stack_master bag_replay_launch.x
 
 Everything derived is recomputed in the replay, so these can be tuned from one bag: `process_noise_covariance` and the
 sensor configs in `config/ekf.yaml`, the VESC twist covariance (`vesc_to_odom.cpp`, needs a build), the Basalt
-covariances (`basalt_to_ekf_node.py`), `gyro_bias` / `gyro_scale` in `stack_master/config/<car>/imu.yaml` (see IMU calibration below), `speed_to_erpm_gain` in
+covariances (`utilities/nodes/state_transforms/src/basalt_to_ekf_node.cpp`, needs a build), `gyro_bias` / `gyro_scale` in `stack_master/config/<car>/imu.yaml` (see IMU calibration below), `speed_to_erpm_gain` in
 `vesc.yaml` and the sensor mounts in `static_transforms.yaml`. Not tunable offline: the LiDAR stamp (`default_user_latency` in `sensors.yaml`), it is in
 the recording. Change one value, run with `USE_VIO=true` and `USE_VIO=false`, compare `summary.md` of the runs: EKF
 velocity rmse and 1 s RPE against the reference (local accuracy), map->odom correction rate and yaw drift (how much

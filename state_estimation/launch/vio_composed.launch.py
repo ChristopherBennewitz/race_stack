@@ -109,7 +109,7 @@ def launch_setup(context, *args, **kwargs):
 
     # --- Basalt -> EKF bridge ---
     basalt_to_ekf_node = Node(
-        package='state_estimation',
+        package='state_transforms',
         executable='basalt_to_ekf_node',
         name='basalt_to_ekf',
         output='screen',
