@@ -434,3 +434,28 @@ def test_the_solver_must_be_this_cars():
         check_solver_car(nuc7, 'NUC6')
     with pytest.raises(RuntimeError, match='predates per-car solvers'):
         check_solver_car(object(), 'NUC6')
+
+
+def test_a_speed_too_small_to_turn_the_motor_is_raised_but_a_stop_is_kept():
+    from controller.mpc.mpc_controller import lift_speed
+
+    assert lift_speed(0.2, 0.3) == 0.3
+    assert lift_speed(0.06, 0.3) == 0.3
+    assert lift_speed(0.03, 0.3) == 0.03  # the MPC wants the car to stop
+    assert lift_speed(0.0, 0.3) == 0.0
+    assert lift_speed(2.5, 0.3) == 2.5
+    assert lift_speed(0.2, 0.0) == 0.2  # off
+
+
+def test_the_controller_sends_and_reports_the_raised_speed(monkeypatch):
+    import sys
+    import types
+
+    module = types.ModuleType('progress_mpc')
+    module.ProgressMpc = StubMpc
+    monkeypatch.setitem(sys.modules, 'progress_mpc', module)
+    controller = MPC_Controller('ccw', logging.getLogger('test'), clock=lambda: 0.0, min_speed=0.3)
+    controller.mpc.step = lambda state: (0.1, 0.2)
+    speed, steer = controller.main_loop(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    assert (speed, steer) == (0.3, 0.1)
+    assert controller.last_cmd == (0.1, 0.3)

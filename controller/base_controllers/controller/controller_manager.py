@@ -528,11 +528,14 @@ class Controller(Node):
         # SQP-RTI iterations per step (1: plain RTI); later ones refine the plan, a failed one keeps the previous.
         self.mpc_rti_iterations = self.get_parameter_or(
             'mpc_rti_iterations', Parameter('mpc_rti_iterations', value=1)).value
+        # The smallest speed command that turns the motor; the MPC's commands between stopping and it are raised to it.
+        mpc_min_speed = self.get_parameter_or('mpc_min_speed_mps', Parameter('mpc_min_speed_mps', value=0.3)).value
         self.progress_controller = MPC_Controller(direction, self.get_logger(),
                                              planner=self.make_ac4mpc_planner() if ac4mpc else None,
-                                             rti_iterations=self.mpc_rti_iterations)
+                                             rti_iterations=self.mpc_rti_iterations, min_speed=mpc_min_speed)
         self.get_logger().info(check_solver_car(self.progress_controller.mpc, self.racecar_version)
-                               + f", {self.mpc_rti_iterations} SQP-RTI iteration(s) per step")
+                               + f", {self.mpc_rti_iterations} SQP-RTI iteration(s) per step, "
+                               f"speed commands below {mpc_min_speed} m/s raised to it")
         # The state the MPC receives is older than the moment its command starts to act: the estimator's lag (measured
         # 6 to 15 ms), the message's age when the cycle starts (measured, from its stamp) and the solve. Moving the state
         # forward by that removed the last crashes in the sim and raised the progress by 10 % (docs/track_clearance.md).

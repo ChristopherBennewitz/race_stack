@@ -235,6 +235,9 @@ EKF state in the map frame and returns a speed and a steering angle for the actu
   `max_odom_age_s`) + the compute lag.
 - `mpc_compute_lag_adaptive` (default `True`): the compute lag is the smoothed measured solve time + `mpc_apply_lag_s` (0.0012), at most one
   control period; with 6.3 ms solves it equals the fixed `mpc_compute_lag_s` (0.0075), which is used until a solve has been timed.
+- `mpc_min_speed_mps` (launch arg `mpc_min_speed`, default 0.3): speed commands between 0.05 m/s and this are raised to it. The
+  motor does not turn below about 0.24 m/s (NUC6) while the estimate reports roughly the commanded speed, so the MPC believed the
+  car was creeping and held it standing for seconds before the tight corner of dubi_10_12. 0 turns it off.
 - `mpc_recovery` (default `False`): when the car stands still and the MPC asks for no speed for a second (it stopped inside the track margin,
   pointing against the track), take over and turn it around with reverse and forward arcs (`controller/mpc/recovery.py`), then hand back
   to the MPC. The arcs are checked against the track's walls, nothing else: a car on a track with other objects must not use it unwatched.

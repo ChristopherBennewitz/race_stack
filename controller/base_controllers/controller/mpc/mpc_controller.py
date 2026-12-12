@@ -8,6 +8,16 @@ from controller.mpc.recovery import Recovery, RecoveryConfig
 
 MAX_ODOM_AGE_MS = 50.0  # older odometry than this makes the MPC plan from where the car was, not is
 SOLVE_SMOOTHING = 0.2  # weight of the newest solve in the smoothed solve time that sets the compute lag
+STANDSTILL_SPEED = 0.05  # m/s: a command below this means stop, and is not lifted to `min_speed`
+
+
+def lift_speed(speed, min_speed):
+    """A speed command between stopping and `min_speed` raised to `min_speed`.
+
+    The motor does not turn below about 0.24 m/s (NUC6, 2026-12-10/11), while the estimate then reports roughly the
+    commanded speed: the MPC believes the car creeps and keeps it standing for seconds in front of a tight corner.
+    """
+    return min_speed if STANDSTILL_SPEED < speed < min_speed else speed
 
 
 def signed_area(xy):
@@ -134,7 +144,8 @@ class MPC_Controller:
     `progress_mpc.Ac4Mpc` (see `make_ac4mpc`), whose plan, command and diagnostics the rest of this class treats alike.
     """
 
-    def __init__(self, direction, logger, track_spacing=0.1, clock=time.monotonic, planner=None, rti_iterations=1):
+    def __init__(self, direction, logger, track_spacing=0.1, clock=time.monotonic, planner=None, rti_iterations=1,
+                 min_speed=0.0):
         if planner is None:
             try:
                 from progress_mpc import ProgressMpc
@@ -144,6 +155,7 @@ class MPC_Controller:
             planner = ProgressMpc(track_spacing, rti_iterations=rti_iterations)
         self.mpc = planner
         self.direction = direction
+        self.min_speed = min_speed  # smallest speed command that moves the car (`lift_speed`), m/s
         self.last_cmd = None
         self.track = None  # the oriented centerline and widths handed to the solver
         self.clock = clock
@@ -360,6 +372,7 @@ class MPC_Controller:
         """One planner step, with its statistics; returns (steer, speed)."""
         window = self._window
         steer, speed = self.mpc.step(np.array([x, y, yaw, vx, vy, yaw_rate]))
+        speed = lift_speed(speed, self.min_speed)
         self.last_cmd = (steer, speed)
 
         stats = self.mpc.stats
