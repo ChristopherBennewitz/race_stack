@@ -145,7 +145,8 @@ def save_configs(out, car, bag):
     """Copy the configs the run was made with into <out>/config/{ekf,slam,vio,tf,sensors}.
     tf/: static_transforms.yaml (what the run used) and the bag's /tf_static for comparison."""
     groups = {
-        'ekf': [REPO / 'state_estimation/config/ekf.yaml'],
+        'ekf': [REPO / 'state_estimation/config/ekf.yaml', REPO / f'stack_master/config/{car}/ekf.yaml',
+                REPO / f'progress_mpc/cars/{car.lower()}.toml'],
         'slam': [*sorted((REPO / 'stack_master/config/slam').glob('*.lua')),
                  *sorted((REPO / f'stack_master/config/{car}/slam').glob('*.lua'))],
         'vio': [REPO / 'state_estimation/config/vio_config.json',

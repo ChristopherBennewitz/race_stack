@@ -8,6 +8,13 @@
   <arg name="ac4mpc_mode" default="full" description="AC4MPC mode only: critic (value terminal cost) / actor (actor seeds and competes) / full (both) / vanilla (the same OCP without any policy)"/>
   <arg name="ac4mpc_value_weight" default="0.2" description="AC4MPC mode only: the paper's beta, the scale on the critic in the QP"/>
   <arg name="mpc_rti_iterations" default="1" description="MPC and AC4MPC: SQP-RTI iterations per control step (1: plain RTI). Each later one refines the plan from the previous one's result and costs about one more solve; a failed one keeps the previous"/>
+  <!-- The MPC's model and margins come from progress_mpc's cars/<car>.toml at start-up; these override the margins (-1: the file's) -->
+  <arg name="mpc_car_file" default="default" description="MPC: the car file to read instead of progress_mpc's cars/&lt;car&gt;.toml (default: that one)"/>
+  <arg name="mpc_track_margin" default="-1.0" description="MPC: clearance beyond the collision radius (m); -1: the car file's"/>
+  <arg name="mpc_wall_margin" default="-1.0" description="MPC: where the squared wall penalty starts, beyond the collision radius (m); -1: the car file's"/>
+  <arg name="mpc_wall_penalty_weight" default="-1.0" description="MPC: the squared wall penalty's weight; -1: the car file's"/>
+  <arg name="mpc_q_slip" default="-1.0" description="MPC: weight on the rear axle's sideways speed; -1: the car file's"/>
+  <arg name="mpc_grip_scale" default="-1.0" description="MPC: share of the identified tire grip it plans with; -1: the car file's"/>
   <arg name="mpc_min_speed" default="0.3" description="MPC and AC4MPC: speed commands between 0.05 m/s and this are raised to it, since the motor does not turn below about 0.24 m/s (NUC6) while the estimate reports motion; 0: off"/>
   <arg name="mpc_delay_prediction" default="constant_velocity" description="MPC and AC4MPC: how the state is moved over the delay: constant_velocity, or model (the MPC's model with the applied commands)"/>
   <arg name="ac4mpc_reinit_period" default="5" description="AC4MPC mode only: steps between re-seeding the parallel solver with the actor's rollout"/>
@@ -51,6 +58,12 @@
         <param name="mpc_delay_prediction" value="$(var mpc_delay_prediction)"/>
         <param name="mpc_rti_iterations" value="$(var mpc_rti_iterations)"/>
         <param name="mpc_min_speed_mps" value="$(var mpc_min_speed)"/>
+        <param name="mpc_car_file" value="$(var mpc_car_file)"/>
+        <param name="mpc_track_margin" value="$(var mpc_track_margin)"/>
+        <param name="mpc_wall_margin" value="$(var mpc_wall_margin)"/>
+        <param name="mpc_wall_penalty_weight" value="$(var mpc_wall_penalty_weight)"/>
+        <param name="mpc_q_slip" value="$(var mpc_q_slip)"/>
+        <param name="mpc_grip_scale" value="$(var mpc_grip_scale)"/>
         <param name="ac4mpc_reinit_period" value="$(var ac4mpc_reinit_period)"/>
         <param name="ac4mpc_eval_correction" value="$(var ac4mpc_eval_correction)"/>
         <param name="ac4mpc_eval_rollout" value="$(var ac4mpc_eval_rollout)"/>

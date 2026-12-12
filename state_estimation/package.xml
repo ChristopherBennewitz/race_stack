@@ -21,6 +21,8 @@
   <depend>forza_config_ros</depend>
   <exec_depend>imu_to_base</exec_depend>  <!-- sensors/imu_to_base, started by state_estimation_launch.xml -->
   <exec_depend>state_transforms</exec_depend>  <!-- utilities/nodes/state_transforms, started by the launch files -->
+  <exec_depend>progress_mpc</exec_depend>  <!-- its cars/<car>.toml: the vehicle model, read by ekf_node_launch.py -->
+  <exec_depend>python3-toml</exec_depend>  <!-- reads that file on Python 3.10 -->
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-torch</exec_depend>
 

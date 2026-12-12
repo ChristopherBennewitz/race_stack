@@ -25,16 +25,33 @@ def _car_ekf_yaml(car):
                   'uses the defaults.py values, which are the NUC2 fit')
 
 
+def _car_model(car):
+    """(sim_* parameters or {}, log message) of the car's file, progress_mpc's cars/<car>.toml: its vehicle model."""
+    from state_estimation.ekf_node.defaults import car_file, model_from_car_file
+    path = car_file(car) if car else None
+    if path is None:
+        return {}, (f'[ekf_node_launch] no car file for racecar "{car}" (progress_mpc cars/): the vehicle model is '
+                    'ekf.yaml\'s or the defaults.py values')
+    return ({f'sim_{name}': value for name, value in model_from_car_file(path).items()},
+            f'[ekf_node_launch] simulator-model EKF vehicle model of {car} from {path}')
+
+
 def generate_launch_description():
 
     # Both nodes are declared, the condition picks one at launch time (custom_ekf is only resolved then)
     custom_ekf = LaunchConfiguration('custom_ekf')
 
-    # The car's own ekf.yaml (sim_* parameters of the simulator model) is added after the literals below, so it wins. It
-    # needs the racecar_version, which is only resolved at launch time, hence the function.
+    # The car's own ekf.yaml (the EKF's noise and IMU) and then its file (the vehicle model it shares with the MPC and
+    # the simulator) are added after the literals below, so they win. They need the racecar_version, which is only
+    # resolved at launch time, hence the function.
     def custom_ekf_node_for_car(context):
-        car_yaml, note = _car_ekf_yaml(_racecar_version(context))
-        return [LogInfo(msg=note), Node(
+        car = _racecar_version(context)
+        car_yaml, note = _car_ekf_yaml(car)
+        model, model_note = _car_model(car)
+        if car_yaml and not model:  # a real car whose model would silently fall back to the NUC2 defaults
+            raise RuntimeError(model_note + '; the vehicle model is no longer in ekf.yaml: update the progress_mpc '
+                               'submodule and rebuild it')
+        return [LogInfo(msg=note), LogInfo(msg=model_note), Node(
                         condition=IfCondition(custom_ekf),
                         package='state_estimation',
                         executable='ekf_node',
@@ -59,7 +76,7 @@ def generate_launch_description():
                             'R_imu': [0.1, 0.1, 1000000.0, 1000000.0],
                             'R_vesc': [1, 1, 1, 1, 100, 0.1],
                             'Q': [0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01],
-                        }] + ([car_yaml] if car_yaml else []),
+                        }] + ([car_yaml] if car_yaml else []) + ([model] if model else []),
                     )]
 
     # The controllers' map-frame estimate: the local filter's odometry moved into the map frame by a slowly corrected

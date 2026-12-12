@@ -1,8 +1,7 @@
-# Simulator-model EKF of NUC7 (python ekf_node, model_type simulator_single_track_model).
+# Simulator-model EKF of NUC7 (python ekf_node, model_type simulator_single_track_model): its IMU and noise model.
 # Only the entries listed here override the defaults in state_estimation/ekf_node/defaults.py, and those defaults are the
-# NUC2 fit. The vehicle and actuator model below is the NUC7 fit of f1tenth_parallel_sim (configs/sysid_nuc7.toml, tire shape
-# factor C pinned at 1.0, B and D fitted, run 20261103-173608, the sysid takes of 2026-10-30 plus the MPC drive of 2026-11-03; I_z and
-# the steering lag are held fixed, see below); the noise terms are NUC2's (tuning on the NUC7 takes did not generalize, see the end).
+# NUC2 fit. The vehicle model comes from progress_mpc/cars/nuc7.toml (ekf_node_launch.py), which wins over this file. The
+# noise terms are NUC2's (tuning on the NUC7 takes did not generalize, see the end).
 # Values must keep a decimal point (ROS reads 4 as an integer and rejects it for a double parameter).
 /**:
   ros__parameters:
@@ -11,36 +10,9 @@
     sim_imu_x: 0.07
     # Resting accelerometer mean (m/s^2) left after the static_transforms.yaml tilt correction; 8 s at standstill.
     sim_imu_accel_bias: [-0.04, 0.06]
-    # The wheelbase of NUC7 is 0.258 m, so front_axle_distance + rear_axle_distance must add up to it (NUC2: 0.321).
-    sim_mass: 2.7
-    # Held at 0.04 (the fit gives 0.039 +- 0.004).
-    sim_yaw_inertia: 0.04
-    sim_front_axle_distance: 0.133
-    sim_rear_axle_distance: 0.125
-
-    # --- fitted on the NUC7 sysid takes ---
-    # CoG height: fitted (0.0587 +- 0.0033 m), the 0.03 m of the first NUC7 sheet did not fit. It is degenerate with the
-    # front/rear drive split (kept at an even 0.5), so read it as the combined load-transfer effect.
-    sim_cg_height: 0.058692
-    sim_steer_gain: 1.142
-    sim_steer_bias: -0.000098195
-    sim_steer_asymmetry: 0.0  # left gain = steer_gain * (1 + a), right = steer_gain * (1 - a)
-    sim_steer_delay: 0.031628
-    # Held at 0.048: the data only fixes steer_delay + steer_latency (~80 ms); 48 ms matches a slow-motion video of the wheels.
-    sim_steer_latency: 0.048
-    sim_speed_delay: 0.0
-    sim_drive_gain: 7.8858
-    sim_brake_gain: 7.0114
-    sim_front_B: 29.442
-    sim_front_C: 1.0
-    sim_front_D: 0.46529
-    sim_front_E: 0.0
-    sim_rear_B: 11.046
-    sim_rear_C: 1.0
-    sim_rear_D: 0.65949
-    sim_rear_E: 0.0
-    # sim_front_drive_frac, sim_constraint_time_constant, sim_blend_center, sim_slip_speed_regularizer keep the defaults
-    # (0.5, 0.03, 0.6, 0.1), as in the fit.
+    # The vehicle model (mass, inertia, geometry, steering, drive train, tires) is not here: the launch reads it from the
+    # car's file, progress_mpc/cars/nuc7.toml, which the MPC and the simulator read too (the NUC7 fit, configs/sysid_nuc7.toml
+    # of f1tenth_parallel_sim; I_z and the steering lag held fixed, see that file).
 
     # The accelerometer's own lag: the NUC7 IMU runs at 200 Hz (NUC2's at 50 Hz, which the 0.05 s of the defaults was fitted on).
     # The EKF likelihood on the NUC7 takes improves steadily as the lag shrinks (held-out 1.970 at 0.05 s, 1.889 at 0.03 s,
@@ -50,7 +22,7 @@
 
     # --- noise model: tuned on the NUC7 takes (misc/ekf_tune.py) ---
     # misc/ekf_tune.py (EKF_CAR_CONFIG_DIR=stack_master/config/NUC7, takes 4 and 6 held out, R_vesc[vx], R_imu[yaw] and
-    # R_imu[yaw_rate] fixed at their defaults) against NUC2's noise (the defaults), with the vehicle model above:
+    # R_imu[yaw_rate] fixed at their defaults) against NUC2's noise (the defaults), with NUC7's vehicle model:
     # training likelihood 1.306 -> 0.911 per sample, held-out takes 1.758 -> 1.687. The tuned noise is used in spite of
     # a weak held-out gain: the held-out forward and sideways velocity get worse (vx 0.242 -> 0.254, vy 0.255 -> 0.270 m/s)
     # and the IMU NIS of the fast take 6 rises from 2.9 to 5.7 (target 4), so the filter is over-confident there. Q[yaw] sits on

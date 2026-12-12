@@ -235,6 +235,13 @@ EKF state in the map frame and returns a speed and a steering angle for the actu
   `max_odom_age_s`) + the compute lag.
 - `mpc_compute_lag_adaptive` (default `True`): the compute lag is the smoothed measured solve time + `mpc_apply_lag_s` (0.0012), at most one
   control period; with 6.3 ms solves it equals the fixed `mpc_compute_lag_s` (0.0075), which is used until a solve has been timed.
+- The car file: the MPC reads the car's model and its margins at start-up from `progress_mpc/cars/<car>.toml` (the car the
+  solver was exported for; launch arg `mpc_car_file` for another file). That file is also the EKF's vehicle model and the
+  simulator's, so a refit or a new margin is one edit there and a restart, with no export or build. Only a delay that
+  crosses a whole 50 ms control period needs a new export (the controller refuses to start and says so).
+- `mpc_track_margin`, `mpc_wall_margin`, `mpc_wall_penalty_weight`, `mpc_q_slip`, `mpc_grip_scale` (launch args of the same
+  name, default -1: the car file's `[mpc]` value, else the export's): override the margins and penalties; they also apply
+  while driving, e.g. `ros2 param set /controller_manager mpc_wall_margin 0.18`.
 - `mpc_min_speed_mps` (launch arg `mpc_min_speed`, default 0.3): speed commands between 0.05 m/s and this are raised to it. The
   motor does not turn below about 0.24 m/s (NUC6) while the estimate reports roughly the commanded speed, so the MPC believed the
   car was creeping and held it standing for seconds before the tight corner of dubi_10_12. 0 turns it off.

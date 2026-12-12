@@ -115,11 +115,68 @@ def _rotation_from_rpy(roll, pitch, yaw):
             [-sp, cp * sr, cp * cr]]
 
 
+# The vehicle model's entries of MODEL in a car's file (progress_mpc's cars/<car>.toml, shared with the MPC and the
+# simulator): MODEL name -> (section, key). The rest of MODEL (imu_x) and NOISE are the EKF's own, in its ekf.yaml.
+CAR_FILE_KEYS = {
+    'mass': ('vehicle', 'm'), 'yaw_inertia': ('vehicle', 'I_z'),
+    'front_axle_distance': ('vehicle', 'l_f'), 'rear_axle_distance': ('vehicle', 'l_r'),
+    'cg_height': ('vehicle', 'h_cg'),
+    **{name: ('vehicle', name) for name in (
+        'steer_gain', 'steer_bias', 'steer_asymmetry', 'steer_delay', 'steer_latency', 'speed_delay', 'drive_gain',
+        'brake_gain', 'front_drive_frac', 'constraint_time_constant', 'blend_center', 'slip_speed_regularizer')},
+    **{f'{axle}_{key}': (f'pacejka.{axle}', key) for axle in ('front', 'rear') for key in 'BCDE'},
+}
+
+
+def _load_toml(path):
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10 (Humble)
+        try:
+            import tomli as tomllib
+        except ModuleNotFoundError:
+            import toml
+            return toml.loads(Path(path).read_text())
+    return tomllib.loads(Path(path).read_text())
+
+
+def model_from_car_file(path):
+    """The MODEL entries a car's file sets (``CAR_FILE_KEYS``), by MODEL name."""
+    data = _load_toml(path)
+    out = {}
+    for name, (section, key) in CAR_FILE_KEYS.items():
+        table = data
+        for part in section.split('.'):
+            table = table.get(part, {})
+        if key in table:
+            out[name] = float(table[key])
+    return out
+
+
+def car_file(car):
+    """progress_mpc's ``cars/<car>.toml``: in the race_stack sources next to this package, else the installed share.
+
+    None if there is none.
+    """
+    name = f'{car.lower()}.toml'
+    local = Path(__file__).resolve().parents[3] / 'progress_mpc' / 'cars' / name
+    if local.exists():
+        return local
+    try:
+        from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+        path = Path(get_package_share_directory('progress_mpc')) / 'cars' / name
+    except (ImportError, PackageNotFoundError):
+        return None
+    return path if path.exists() else None
+
+
 def apply_car_config(config_dir):
-    """Overrides MODEL and NOISE with a car's ``ekf.yaml`` and IMU_ROTATION with its ``static_transforms.yaml``.
+    """Overrides MODEL and NOISE with a car's ``ekf.yaml`` and its file (``car_file``), IMU_ROTATION with its
+    ``static_transforms.yaml``.
 
     ``config_dir`` is a ``stack_master/config/<CAR>`` directory. For the offline tools, which have no ROS parameter
-    server; set ``EKF_CAR_CONFIG_DIR`` to apply it when this module is imported (worker processes inherit it).
+    server; set ``EKF_CAR_CONFIG_DIR`` to apply it when this module is imported (worker processes inherit it). The car
+    file wins over ``ekf.yaml``, as in the launch.
     """
     import yaml
 
@@ -133,6 +190,9 @@ def apply_car_config(config_dir):
             if target is None:
                 raise KeyError(f'{config_dir / "ekf.yaml"}: {key} is not a MODEL or NOISE entry')
             target[name] = value
+    path = car_file(config_dir.name)
+    if path is not None:
+        MODEL.update(model_from_car_file(path))
     if (config_dir / 'static_transforms.yaml').exists():
         for transform in yaml.safe_load((config_dir / 'static_transforms.yaml').read_text())['transforms']:
             if transform['child'] == 'imu':

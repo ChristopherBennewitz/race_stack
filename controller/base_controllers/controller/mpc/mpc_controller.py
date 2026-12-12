@@ -314,6 +314,21 @@ class MPC_Controller:
         if self.delay_predictor is not None:
             self.delay_predictor.report(steer, speed)
 
+    def set_parameters(self, values):
+        """Sets the MPC's runtime parameters by name: the car's model, margins and penalties (`progress_mpc.runtime`).
+
+        Also for the model the delay prediction steps (set up `use_model_delay_prediction` first). Returns whether the
+        planner took them: False for AC4MPC, whose model is compiled in (its delay prediction's model still takes them).
+        Raises ValueError for an unknown name or a value the solver refuses.
+        """
+        planner = getattr(self.delay_predictor, '_planner', None)
+        if planner is not None and planner is not self.mpc:
+            planner.set_parameters(values)
+        if not hasattr(self.mpc, 'set_parameters'):
+            return False
+        self.mpc.set_parameters(values)
+        return True
+
     def use_model_delay_prediction(self):
         """Makes `advance_state` step the MPC's model with the applied commands instead of holding the velocities."""
         try:

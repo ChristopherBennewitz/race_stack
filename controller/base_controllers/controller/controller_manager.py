@@ -447,6 +447,35 @@ class Controller(Node):
         # subscription must be too: a volatile one never receives what was published before it connected.
         self.create_subscription(WpntArray, '/centerline_waypoints', self.centerline_cb, LATCHED_QOS)
 
+    def init_mpc_parameters(self):
+        """The MPC's model and margins from the car's file, then the launch's overrides (``mpc_<name>``).
+
+        The file is progress_mpc's ``cars/<car>.toml`` of the car the solver was exported for, or ``mpc_car_file``
+        if not ``default``. The overrides are the margins and penalties (`progress_mpc.runtime.OCP`); they also apply
+        while driving (``ros2 param set /controller_manager mpc_wall_margin 0.18``, see ``controller_param_cb``).
+        """
+        from progress_mpc import runtime
+
+        def param(name, default):
+            return self.get_parameter_or(name, Parameter(name, value=default)).value
+
+        mpc = self.progress_controller.mpc
+        if not hasattr(mpc, 'set_parameters'):
+            self.get_logger().warn("AC4MPC: its model and margins are compiled in; the car file is not read")
+            return
+        path = param('mpc_car_file', 'default')
+        path = str(runtime.car_file(mpc.car)) if path in ('', 'default') else path
+        values = runtime.parameters_from_car_file(path, mpc.parameters)
+        overrides = {name: param(f'mpc_{name}', -1.0) for name in runtime.OCP[1:]}
+        values.update({name: float(value) for name, value in overrides.items() if value >= 0.0})
+        runtime.check(values)
+        self.progress_controller.set_parameters(values)
+        self.mpc_runtime_names = set(runtime.OCP[1:])
+        self.get_logger().info(f"MPC model and margins from {path}: " + ", ".join(
+            f"{name} {values[name]:g}" for name in runtime.OCP[1:]) + (
+            " (overridden by the launch: " + ", ".join(n for n, v in overrides.items() if v >= 0.0) + ")"
+            if any(v >= 0.0 for v in overrides.values()) else ""))
+
     def init_mpc_recovery(self):
         """Turns on the MPC's multi-point turn (reverse and forward arcs) if ``mpc_recovery`` is set.
 
@@ -554,6 +583,7 @@ class Controller(Node):
         if prediction == 'model':
             self.progress_controller.use_model_delay_prediction()
         self.get_logger().info(f"MPC delay prediction: {prediction}")
+        self.init_mpc_parameters()
         self.init_mpc_recovery()
         if ac4mpc:
             self.init_critic_learning()
@@ -654,6 +684,14 @@ class Controller(Node):
         declaration: read them from params, not get_parameter().
         """
         for param in params:
+            if param.name.removeprefix('mpc_') in getattr(self, 'mpc_runtime_names', ()) and param.value >= 0.0:
+                # the progress MPC's margins and penalties; a negative value keeps the car file's
+                try:
+                    self.progress_controller.set_parameters({param.name.removeprefix('mpc_'): float(param.value)})
+                except ValueError as e:
+                    return SetParametersResult(successful=False, reason=str(e))
+                self.get_logger().info(f"MPC {param.name.removeprefix('mpc_')} = {param.value:g}")
+                continue
             if param.name in getattr(self, 'mpc_dyn_keys', ()):
                 # the MPCs read their config every cycle
                 setattr(self.mpc_config, param.name, param.value)
