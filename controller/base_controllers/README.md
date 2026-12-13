@@ -324,7 +324,7 @@ with `scripts/run_mpc.py --finetune-critic`). The actor, the encoders and the OC
   restarts once the car is clear. Cycles the recovery maneuver drives, resets and estimate jumps cut the stream.
 - Guards for online learning: `ac4mpc_td_max_drift` (0.1) keeps every critic tensor within that relative distance of the exported one;
   `ac4mpc_td_rollback_factor` (3.0) puts the exported critic back and stops learning if its TD error grows past that multiple of the exported critic's on the same transitions, so faster laps alone do not trip it (an error is
-  logged); `ac4mpc_td_lr` (1e-5) and `ac4mpc_td_max_updates_per_second` (20) bound the step and the CPU load (the trainer runs on one torch thread); `ac4mpc_td_n_step` (4, 0.2 s at 20 Hz) is the return length and
+  logged); `ac4mpc_td_lr` (3e-6) and `ac4mpc_td_max_updates_per_second` (20) bound the step and the CPU load (the trainer runs on one torch thread); `ac4mpc_td_n_step` (10, 0.5 s at 20 Hz) is the return length and
   `ac4mpc_td_jacobian_coef` (0) the weight of the input-Jacobian penalty of the PPO option, which keeps the gradient the QP linearizes smooth.
 - `/controller/diagnostics` adds `td_pushes`, `td_terminations` and, when learning, `td_transitions`, `td_updates`, `td_error`, `td_drift`, `td_rolled_back`.
 

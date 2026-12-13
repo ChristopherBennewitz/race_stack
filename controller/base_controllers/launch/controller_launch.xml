@@ -28,8 +28,8 @@
   <arg name="ac4mpc_eval_rollout" default="0" description="AC4MPC mode only: actor steps past the horizon when a candidate is scored"/>
   <arg name="ac4mpc_learning" default="off" description="AC4MPC mode only: off / record (log the critic's TD stream for offline fine-tuning) / online (learn the critic while driving, within guards) / both"/>
   <arg name="ac4mpc_learning_dir" default="~/ac4mpc_learning" description="AC4MPC critic learning: where the recording and the learned critic (critic_td.ts) go"/>
-  <arg name="ac4mpc_td_lr" default="1e-5" description="AC4MPC online learning: Adam step of the critic"/>
-  <arg name="ac4mpc_td_n_step" default="4" description="AC4MPC online learning: return length before bootstrapping (control steps: 0.2 s at 20 Hz)"/>
+  <arg name="ac4mpc_td_lr" default="3e-6" description="AC4MPC online learning: Adam step of the critic (1e-5 reached max_drift in ~94 s on 2026-12-07; 3e-6 spreads it over minutes)"/>
+  <arg name="ac4mpc_td_n_step" default="10" description="AC4MPC online learning: return length before bootstrapping (control steps: 0.5 s at 20 Hz; with gamma 0.98 the bootstrap is 82 % of the target, at 4 it was 92 %)"/>
   <arg name="ac4mpc_td_max_drift" default="0.1" description="AC4MPC online learning: largest relative change of a critic tensor from the exported one (0: unbounded)"/>
   <arg name="ac4mpc_td_rollback_factor" default="3.0" description="AC4MPC online learning: restore the exported critic and stop when its TD error passes this times the exported critic's on the same transitions (0: off)"/>
   <arg name="ac4mpc_td_jacobian_coef" default="0.0" description="AC4MPC online learning: weight of the critic's input-Jacobian penalty (as the PPO option)"/>
