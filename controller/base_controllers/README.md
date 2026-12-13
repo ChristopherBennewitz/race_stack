@@ -239,9 +239,11 @@ EKF state in the map frame and returns a speed and a steering angle for the actu
   solver was exported for; launch arg `mpc_car_file` for another file). That file is also the EKF's vehicle model and the
   simulator's, so a refit or a new margin is one edit there and a restart, with no export or build. Only a delay that
   crosses a whole 50 ms control period needs a new export (the controller refuses to start and says so).
-- `mpc_track_margin`, `mpc_wall_margin`, `mpc_wall_penalty_weight`, `mpc_q_slip`, `mpc_grip_scale` (launch args of the same
-  name, default -1: the car file's `[mpc]` value, else the export's): override the margins and penalties; they also apply
-  while driving, e.g. `ros2 param set /controller_manager mpc_wall_margin 0.18`.
+- `mpc_track_margin`, `mpc_wall_margin`, `mpc_wall_penalty_weight`, `mpc_q_slip`, `mpc_grip_scale` and the cost weights
+  `mpc_q_progress`, `mpc_q_steer_rate`, `mpc_q_vel_rate`, `mpc_q_steer_accel`, `mpc_q_vel_accel` (launch args of the same
+  name, default -1: the car file's `[mpc]` value, else the export's): override the margins, penalties and weights; they also
+  apply while driving, e.g. `ros2 param set /controller mpc_wall_margin 0.18`. `time_trials_launch.xml` does not pass them
+  on, so set them with `ros2 param set` there.
 - `mpc_min_speed_mps` (launch arg `mpc_min_speed`, default 0.3): speed commands between 0.05 m/s and this are raised to it. The
   motor does not turn below about 0.24 m/s (NUC6) while the estimate reports roughly the commanded speed, so the MPC believed the
   car was creeping and held it standing for seconds before the tight corner of dubi_10_12. 0 turns it off.

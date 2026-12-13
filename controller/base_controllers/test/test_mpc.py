@@ -468,3 +468,17 @@ def test_runtime_parameters_reach_the_planner_and_a_compiled_in_one_says_so(stub
     controller.mpc.set_parameters = received.update
     assert controller.set_parameters({'wall_margin': 0.2})
     assert received == {'wall_margin': 0.2}
+
+
+def test_every_runtime_setting_of_the_mpc_has_a_launch_arg_and_a_parameter():
+    """`ros2 param set /controller mpc_<name>` only works for parameters the launch declares."""
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+
+    runtime = pytest.importorskip("progress_mpc.runtime")
+    launch = ET.parse(Path(__file__).resolve().parents[1] / "launch" / "controller_launch.xml").getroot()
+    args = {a.get("name") for a in launch.iter("arg")}
+    params = {p.get("name") for node in launch.iter("node") if node.get("name") == "controller" for p in node.iter("param")}
+    wanted = {f"mpc_{name}" for name in runtime.OCP[1:]}
+    assert wanted <= args, sorted(wanted - args)
+    assert wanted <= params, sorted(wanted - params)

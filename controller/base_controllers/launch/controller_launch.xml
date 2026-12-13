@@ -15,6 +15,11 @@
   <arg name="mpc_wall_penalty_weight" default="-1.0" description="MPC: the squared wall penalty's weight; -1: the car file's"/>
   <arg name="mpc_q_slip" default="-1.0" description="MPC: weight on the rear axle's sideways speed; -1: the car file's"/>
   <arg name="mpc_grip_scale" default="-1.0" description="MPC: share of the identified tire grip it plans with; -1: the car file's"/>
+  <arg name="mpc_q_progress" default="-1.0" description="MPC: weight on the progress along the track at the horizon's end (&gt; 0); -1: the car file's, else the export's"/>
+  <arg name="mpc_q_steer_rate" default="-1.0" description="MPC: weight on the steering command's change per step; -1: the car file's, else the export's"/>
+  <arg name="mpc_q_vel_rate" default="-1.0" description="MPC: weight on the speed command's change per step; -1: the car file's, else the export's"/>
+  <arg name="mpc_q_steer_accel" default="-1.0" description="MPC: weight on the steering command's second difference; -1: the car file's, else the export's"/>
+  <arg name="mpc_q_vel_accel" default="-1.0" description="MPC: weight on the speed command's second difference; -1: the car file's, else the export's"/>
   <arg name="mpc_min_speed" default="0.3" description="MPC and AC4MPC: speed commands between 0.05 m/s and this are raised to it, since the motor does not turn below about 0.24 m/s (NUC6) while the estimate reports motion; 0: off"/>
   <arg name="mpc_delay_prediction" default="constant_velocity" description="MPC and AC4MPC: how the state is moved over the delay: constant_velocity, or model (the MPC's model with the applied commands)"/>
   <arg name="ac4mpc_reinit_period" default="5" description="AC4MPC mode only: steps between re-seeding the parallel solver with the actor's rollout"/>
@@ -64,6 +69,11 @@
         <param name="mpc_wall_penalty_weight" value="$(var mpc_wall_penalty_weight)"/>
         <param name="mpc_q_slip" value="$(var mpc_q_slip)"/>
         <param name="mpc_grip_scale" value="$(var mpc_grip_scale)"/>
+        <param name="mpc_q_progress" value="$(var mpc_q_progress)"/>
+        <param name="mpc_q_steer_rate" value="$(var mpc_q_steer_rate)"/>
+        <param name="mpc_q_vel_rate" value="$(var mpc_q_vel_rate)"/>
+        <param name="mpc_q_steer_accel" value="$(var mpc_q_steer_accel)"/>
+        <param name="mpc_q_vel_accel" value="$(var mpc_q_vel_accel)"/>
         <param name="ac4mpc_reinit_period" value="$(var ac4mpc_reinit_period)"/>
         <param name="ac4mpc_eval_correction" value="$(var ac4mpc_eval_correction)"/>
         <param name="ac4mpc_eval_rollout" value="$(var ac4mpc_eval_rollout)"/>

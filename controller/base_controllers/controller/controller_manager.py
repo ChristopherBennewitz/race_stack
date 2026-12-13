@@ -451,8 +451,8 @@ class Controller(Node):
         """The MPC's model and margins from the car's file, then the launch's overrides (``mpc_<name>``).
 
         The file is progress_mpc's ``cars/<car>.toml`` of the car the solver was exported for, or ``mpc_car_file``
-        if not ``default``. The overrides are the margins and penalties (`progress_mpc.runtime.OCP`); they also apply
-        while driving (``ros2 param set /controller_manager mpc_wall_margin 0.18``, see ``controller_param_cb``).
+        if not ``default``. The overrides are the margins, penalties and cost weights (`progress_mpc.runtime.OCP`); they
+        also apply while driving (``ros2 param set /controller mpc_wall_margin 0.18``, see ``controller_param_cb``).
         """
         from progress_mpc import runtime
 
