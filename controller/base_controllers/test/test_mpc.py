@@ -463,7 +463,7 @@ def test_the_controller_sends_and_reports_the_raised_speed(monkeypatch):
 
 def test_runtime_parameters_reach_the_planner_and_a_compiled_in_one_says_so(stubbed):
     controller, _ = stubbed
-    assert not controller.set_parameters({'wall_margin': 0.2})  # the stub has its model compiled in, as AC4MPC
+    assert not controller.set_parameters({'wall_margin': 0.2})  # the stub has its model compiled in, as an old AC4MPC build
     received = {}
     controller.mpc.set_parameters = received.update
     assert controller.set_parameters({'wall_margin': 0.2})

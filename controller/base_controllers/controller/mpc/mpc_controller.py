@@ -318,7 +318,7 @@ class MPC_Controller:
         """Sets the MPC's runtime parameters by name: the car's model, margins and penalties (`progress_mpc.runtime`).
 
         Also for the model the delay prediction steps (set up `use_model_delay_prediction` first). Returns whether the
-        planner took them: False for AC4MPC, whose model is compiled in (its delay prediction's model still takes them).
+        planner took them: False only for an AC4MPC built before it had runtime parameters (its model compiled in).
         Raises ValueError for an unknown name or a value the solver refuses.
         """
         planner = getattr(self.delay_predictor, '_planner', None)

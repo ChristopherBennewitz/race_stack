@@ -477,7 +477,8 @@ class Controller(Node):
 
         mpc = self.progress_controller.mpc
         if not hasattr(mpc, 'set_parameters'):
-            self.get_logger().warn("AC4MPC: its model and margins are compiled in; the car file is not read")
+            self.get_logger().warn("AC4MPC built before its runtime parameters: its model and margins are compiled in "
+                                   "and the car file is not read; pull progress_mpc and rebuild")
             for name in runtime.OCP[1:]:  # nothing would read them: keep them out of rqt
                 if self.has_parameter(f'mpc_{name}'):
                     self.undeclare_parameter(f'mpc_{name}')

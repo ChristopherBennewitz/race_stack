@@ -246,7 +246,9 @@ EKF state in the map frame and returns a speed and a steering angle for the actu
   (100 positions over its range; the text box takes any value in it), and a change applies from the next control step,
   e.g. `ros2 param set /controller mpc_wall_margin 0.18`. A value outside the range is refused. Changes last until the
   controller restarts; to keep one, put it in the car file's `[mpc]` section. `time_trials_launch.xml` does not pass the
-  launch args on. In AC4MPC mode these parameters are not declared: its model and weights are compiled in.
+  launch args on. AC4MPC (`mode:=AC4MPC`) takes the same parameters, from the same car file, launch args and sliders; its
+  critic's weight in the cost follows `q_progress`. (An AC4MPC built before these existed has them compiled in: it warns
+  and declares none.)
 - `mpc_min_speed_mps` (launch arg `mpc_min_speed`, default 0.3): speed commands between 0.05 m/s and this are raised to it. The
   motor does not turn below about 0.24 m/s (NUC6) while the estimate reports roughly the commanded speed, so the MPC believed the
   car was creeping and held it standing for seconds before the tight corner of dubi_10_12. 0 turns it off.
