@@ -43,6 +43,21 @@ from typing import List, Dict, Union
 class Controller(Node):
     # Modes driven by the centerline and the state estimate alone: no global waypoints, Frenet converter or L1 tuning.
     STANDALONE_MODES = ("RL", "MPC", "AC4MPC")
+    # rqt_reconfigure slider ranges (from, to) of the progress MPC's runtime settings (`progress_mpc.runtime.OCP`),
+    # declared as ``mpc_<name>``. A slider has 100 positions over its range; its text box takes any value in it. No
+    # step: a car file's value need not sit on a grid, and a range widens to a start-up value outside it.
+    MPC_SLIDERS = {
+        'track_margin': (0.0, 0.3),
+        'wall_margin': (0.01, 0.5),
+        'wall_penalty_weight': (0.0, 40.0),
+        'q_slip': (0.0, 25.0),
+        'grip_scale': (0.5, 1.2),
+        'q_progress': (0.1, 3.0),
+        'q_steer_rate': (0.0, 150.0),
+        'q_vel_rate': (0.0, 0.2),
+        'q_steer_accel': (0.0, 1500.0),
+        'q_vel_accel': (0.0, 250.0),
+    }
 
     def __init__(self):
         super().__init__('controller_manager',
@@ -451,8 +466,9 @@ class Controller(Node):
         """The MPC's model and margins from the car's file, then the launch's overrides (``mpc_<name>``).
 
         The file is progress_mpc's ``cars/<car>.toml`` of the car the solver was exported for, or ``mpc_car_file``
-        if not ``default``. The overrides are the margins, penalties and cost weights (`progress_mpc.runtime.OCP`); they
-        also apply while driving (``ros2 param set /controller mpc_wall_margin 0.18``, see ``controller_param_cb``).
+        if not ``default``. The overrides are the margins, penalties and cost weights (`progress_mpc.runtime.OCP`). The
+        parameters then hold the values in use, with slider ranges for rqt_reconfigure, and a change applies while
+        driving (``ros2 param set /controller mpc_wall_margin 0.18``, see ``controller_param_cb``).
         """
         from progress_mpc import runtime
 
@@ -462,6 +478,9 @@ class Controller(Node):
         mpc = self.progress_controller.mpc
         if not hasattr(mpc, 'set_parameters'):
             self.get_logger().warn("AC4MPC: its model and margins are compiled in; the car file is not read")
+            for name in runtime.OCP[1:]:  # nothing would read them: keep them out of rqt
+                if self.has_parameter(f'mpc_{name}'):
+                    self.undeclare_parameter(f'mpc_{name}')
             return
         path = param('mpc_car_file', 'default')
         path = str(runtime.car_file(mpc.car)) if path in ('', 'default') else path
@@ -475,6 +494,27 @@ class Controller(Node):
             f"{name} {values[name]:g}" for name in runtime.OCP[1:]) + (
             " (overridden by the launch: " + ", ".join(n for n, v in overrides.items() if v >= 0.0) + ")"
             if any(v >= 0.0 for v in overrides.values()) else ""))
+        self.declare_mpc_sliders({name: values[name] for name in runtime.OCP[1:]})
+        # The standalone modes return from __init__ before its registration: without this, a value set while driving
+        # would only be stored. Registered after the declarations, which would otherwise call it with the start-up values.
+        self.add_on_set_parameters_callback(self.controller_param_cb)
+
+    def declare_mpc_sliders(self, values):
+        """Declares ``mpc_<name>`` with the value in use and a slider range, in place of the launch's -1 placeholder.
+
+        A parameter's range can only be given when it is declared, so the launch's undescribed one is replaced.
+        """
+        for name, value in values.items():
+            low, high = self.MPC_SLIDERS.get(name, (0.0, 4.0 * value or 1.0))
+            low, high = min(low, value), max(high, value)
+            full = f'mpc_{name}'
+            if self.has_parameter(full):
+                self.undeclare_parameter(full)
+            self.declare_parameter(full, float(value), ParameterDescriptor(
+                type=ParameterType.PARAMETER_DOUBLE,
+                description=f"progress MPC {name}; applies from the next control step (start-up: car file, launch)",
+                floating_point_range=[FloatingPointRange(from_value=float(low), to_value=float(high), step=0.0)]),
+                ignore_override=True)
 
     def init_mpc_recovery(self):
         """Turns on the MPC's multi-point turn (reverse and forward arcs) if ``mpc_recovery`` is set.
@@ -685,7 +725,7 @@ class Controller(Node):
         """
         for param in params:
             if param.name.removeprefix('mpc_') in getattr(self, 'mpc_runtime_names', ()) and param.value >= 0.0:
-                # the progress MPC's margins and penalties; a negative value keeps the car file's
+                # the progress MPC's margins, penalties and weights (declared with their range in declare_mpc_sliders)
                 try:
                     self.progress_controller.set_parameters({param.name.removeprefix('mpc_'): float(param.value)})
                 except ValueError as e:

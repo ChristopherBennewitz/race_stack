@@ -482,3 +482,22 @@ def test_every_runtime_setting_of_the_mpc_has_a_launch_arg_and_a_parameter():
     wanted = {f"mpc_{name}" for name in runtime.OCP[1:]}
     assert wanted <= args, sorted(wanted - args)
     assert wanted <= params, sorted(wanted - params)
+
+
+def test_every_runtime_setting_has_a_slider_range_that_holds_its_start_up_values():
+    pytest.importorskip("rclpy")
+    runtime = pytest.importorskip("progress_mpc.runtime")
+    progress_mpc = pytest.importorskip("progress_mpc")
+    from controller.controller_manager import Controller
+
+    assert set(Controller.MPC_SLIDERS) == set(runtime.OCP[1:])
+    positive = set(runtime.POSITIVE)
+    for name, (low, high) in Controller.MPC_SLIDERS.items():
+        assert low < high, name
+        assert low > 0.0 if name in positive else low >= 0.0, name  # the slider cannot offer a refused value
+    if progress_mpc.ProgressMpc is None:
+        pytest.skip("progress_mpc is not built")
+    mpc = progress_mpc.ProgressMpc()
+    start = runtime.parameters_from_car_file(runtime.car_file(mpc.car), mpc.parameters)
+    for name, (low, high) in Controller.MPC_SLIDERS.items():
+        assert low <= start[name] <= high, (name, start[name])
