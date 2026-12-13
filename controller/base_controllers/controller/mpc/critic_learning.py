@@ -117,6 +117,12 @@ class CriticLearning:
             m = self.learner.metrics
             out.update({'td_transitions': float(self.learner.transitions), 'td_updates': float(self.learner.updates),
                         'td_error': float(m.get('td_error', float('nan'))), 'td_drift': float(self.learner.drift()),
+                        # smoothed TD errors of the learned and the exported critic on the same minibatches: the
+                        # learning helps where td_error_ratio (learned / exported) is below 1
+                        'td_error_ema': float(m.get('td_error_ema', float('nan'))),
+                        'td_error_exported_ema': float(m.get('td_error_exported_ema', float('nan'))),
+                        'td_error_ratio': float(m.get('td_error_ema', float('nan'))
+                                                / max(m.get('td_error_exported_ema', float('nan')), 1e-12)),
                         'td_rolled_back': float(self.learner.rolled_back)})
         return out
 

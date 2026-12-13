@@ -187,6 +187,7 @@ def test_recording_replays_into_a_learner_and_online_snapshots_reach_the_planner
     assert critic_td.replay(tmp_path / "rec" / "stream", again) > 100 and again.transitions > 100
     d = cl.diagnostics()
     assert d["td_updates"] == cl.learner.updates and d["td_rolled_back"] == 0.0
+    assert d["td_error_ratio"] == pytest.approx(d["td_error_ema"] / d["td_error_exported_ema"])  # learned / exported
 
 
 def test_a_policy_without_reward_weights_is_refused(tmp_path):
