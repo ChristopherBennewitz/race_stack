@@ -269,12 +269,18 @@ ros2 launch controller controller_launch.xml mode:=MPC record_bag:=True         
 ```
 
 - Written to `bag_dir` (default `race_stack/sysid_bags`, where the sysid controller writes too: `$RACE_STACK_ROOT`, else the parent of
-  `$MAPS_DIR`, which the container sets, else `$HOME`) as `bag_name` (default `<mode>_<timestamp>`, built by a shell).
+  `$MAPS_DIR`, which the container sets, else `$HOME`) as `bag_name` (default `<mode>_<timestamp>`), by `controller/record_bag.py`.
+- The bag is split into one-minute files (`<name>_0.db3`, `_1`, ...) written with SQLite's `resilient` preset, so a power loss or a
+  killed recorder costs at most the last messages instead of corrupting the bag. Readers (`ros2 bag`, `rosbags`' `AnyReader`) open
+  the folder as one bag. A killed recorder leaves no `metadata.yaml` and the open file's last messages in its `-wal` journal; make
+  such a bag readable with `ros2 run controller record_bag --recover <bag folder>` (applies the journals, then `ros2 bag reindex`).
+- `run_info.txt` in the bag folder: the commits of race_stack and progress_mpc (`-dirty` with local changes) and the launch args.
 - `bag_topics` is the list sysid and the latency tools read (`state_estimation/docs/measured_latencies.md`): `/tf`, `/tf_static`, the
   VESC `/sensors/core`, IMU, `/odom`, the state estimates (`/state_estimation/odom`, `odom_map`, `odom_map_jumps`, diagnostics),
   `/drive`, `/ackermann_cmd_applied`, `/commands/servo/position`, `/commands/motor/speed`, `/controller/diagnostics` (solve time and the
-  plan's one-step prediction error), `/controller/mpc/markers`, and the centerline / global waypoints. `/scan` is left out (large): add it
-  to `bag_topics` if needed.
+  plan's one-step prediction error), `/controller/mpc/markers`, and the centerline / global waypoints; plus `/rosout` (the controller's
+  log: the MPC's values at start-up and every live change) and `/parameter_events` (every parameter change, timestamped, e.g. from
+  rqt). `/scan` is left out (large): add it to `bag_topics` if needed.
 - Stand still for about 1 s at the start; the speed offset is calibrated from it.
 
 # AC4MPC controller

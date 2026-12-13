@@ -25,6 +25,7 @@ setup(
         'console_scripts': [
             'controller = controller.controller_manager:main',
             'mpc_visualizer = controller.mpc_visualizer:main',
+            'record_bag = controller.record_bag:main',
         ],
     },
 )
