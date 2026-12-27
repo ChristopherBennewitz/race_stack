@@ -101,6 +101,18 @@ ros2 launch controller controller_launch.xml mode:=RL checkpoint:=/path/to/ckpt.
 ```
 It uses `/centerline_waypoints` and `/state_estimation/odom`, and runs at the policy's training control rate.
 
+A policy trained with obstacles or opponents (`f1tenth_parallel_sim`'s `env.obstacles` / `env.opponents`) also gets the tracker's
+`/perception/obstacles`, so the perception must run. The checkpoint's config says so, and how many obstacles, how far and in which field of view
+it sees them; there is nothing to set. `ObstacleObserver` (`controller/rl/observation.py`) moves them from the raceline of `/global_waypoints`
+into the car's frame, with the speeds along the centerline in the driving direction, as the sim does (compared in its
+`tests/test_car_obstacles.py`).
+
+- Without the raceline or the tracker, or with detections older than `max_obstacle_age_s` (0.3), the controller publishes no command, as with
+  stale odometry. An empty message means a free track. A silent lidar is not noticed: the
+  detector stamps its messages with its own clock and keeps using the last scan.
+- The tracker reports an obstacle it has not yet classified as static (`vs` = `vd` = 0), so a car just come into view can look parked for a
+  moment; the sim does not model that, and its latency and noise have not been compared with a recording. MPC and AC4MPC do not use the obstacles.
+
 # Pure Pursuit (PP) controller
 The goal of the Control module within the ForzaETH Race Stack is to enable performant, safe, and consistent lap completions by accurately tracking a trajectory provided by the local planner.
 The velocity and steering commands are managed, respectively, by the longitudinal and lateral controllers.

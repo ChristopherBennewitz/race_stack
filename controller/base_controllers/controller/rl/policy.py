@@ -5,6 +5,7 @@ policy MLP. The critic, auxiliary head, and privileged `env_encoder` are not nee
 a checkpoint trained in "privileged" mode (which feeds ground-truth dynamics) cannot be deployed.
 """
 
+import math
 from dataclasses import dataclass
 
 import torch
@@ -14,6 +15,7 @@ import torch.nn as nn
 HISTORY_DIM = 4
 WAYPOINT_DIM = 4
 ACTION_DIM = 2
+OBSTACLE_DIM = 6  # f1tenth_sim.obstacles: x, y (car frame), size, vs, vd, present
 
 
 def _mlp(in_dim, layers):
@@ -45,12 +47,35 @@ class WindowEncoder(nn.Module):
 
 
 @dataclass
+class ObstacleView:
+    """Which tracked obstacles the policy was trained to see (`f1tenth_sim.config.ObstacleSensorConfig`)."""
+
+    slots: int
+    view_distance: float
+    view_behind: float
+    fov: float  # rad, centred ahead
+
+
+def obstacle_view(env):
+    """The `ObstacleView` of a checkpoint's env config; None if its policy does not observe obstacles."""
+    obstacles = env.get('obstacles', {})
+    if obstacles.get('count_max', 0) <= 0 and not env.get('opponents', {}).get('enabled', False):
+        return None
+    sensor = obstacles['sensor']
+    if sensor['slots'] <= 0:
+        return None
+    return ObstacleView(sensor['slots'], sensor['view_distance'], sensor['view_behind'],
+                        math.radians(sensor.get('fov_deg', 360.0)))
+
+
+@dataclass
 class PolicyShape:
     """Observation sizes and rates the checkpoint was trained with."""
 
     n_waypoints: int
     history_len: int
     control_hz: float
+    obstacles: ObstacleView | None = None
 
 
 class Policy(nn.Module):
@@ -64,6 +89,10 @@ class Policy(nn.Module):
         self.waypoint_encoder = WindowEncoder(shape.n_waypoints, WAYPOINT_DIM, model_cfg['waypoint'])
         self.history_encoder = WindowEncoder(shape.history_len, HISTORY_DIM, model_cfg['history'])
         in_dim = 2 + ACTION_DIM + self.waypoint_encoder.embed_dim + self.history_encoder.embed_dim
+        self.obstacle_encoder = None
+        if shape.obstacles is not None:
+            self.obstacle_encoder = WindowEncoder(shape.obstacles.slots, OBSTACLE_DIM, model_cfg['obstacle'])
+            in_dim += self.obstacle_encoder.embed_dim
         self.policy_mlp, pi_out = _mlp(in_dim, model_cfg['pi_layers'])
         self.action_net = nn.Linear(pi_out, ACTION_DIM)
         low = torch.as_tensor(action_low, dtype=torch.float32)
@@ -72,20 +101,24 @@ class Policy(nn.Module):
         self.register_buffer('action_bias', 0.5 * (high + low))
 
     @torch.no_grad()
-    def forward(self, vel, yaw_rate, waypoints, history):
+    def forward(self, vel, yaw_rate, waypoints, history, obstacles=None):
         """Returns the env-scale [vel_cmd, steer_cmd] for one observation.
 
         Args:
             vel, yaw_rate: scalars.
             waypoints: (n_waypoints, 4) body-frame (x, y, d_left, d_right).
             history: (history_len, 4) rows of [vel, yaw_rate, vel_cmd, steer_cmd], newest last.
+            obstacles: (slots, 6) from `ObstacleObserver`; required if and only if the policy observes obstacles.
         """
+        if (obstacles is None) != (self.obstacle_encoder is None):
+            raise ValueError("obstacles must be given exactly when the policy was trained to observe them")
         scalars = torch.tensor([[vel, yaw_rate]], dtype=torch.float32)
         history = history.unsqueeze(0)
         prev_action = (history[:, -1, 2:4] - self.action_bias) / self.action_scale
-        features = torch.cat(
-            [scalars, prev_action, self.waypoint_encoder(waypoints.unsqueeze(0)), self.history_encoder(history)], dim=-1
-        )
+        parts = [scalars, prev_action, self.waypoint_encoder(waypoints.unsqueeze(0)), self.history_encoder(history)]
+        if self.obstacle_encoder is not None:
+            parts.append(self.obstacle_encoder(obstacles.unsqueeze(0)))
+        features = torch.cat(parts, dim=-1)
         a_norm = self.action_net(self.policy_mlp(features)).clamp(-1.0, 1.0)
         return (self.action_bias + self.action_scale * a_norm)[0]
 
@@ -106,7 +139,7 @@ def load_policy(path: str, device: str = 'cpu') -> Policy:
     else:
         raise ValueError(f"{path}: no action bounds recorded; the previous-action input cannot be normalized")
 
-    shape = PolicyShape(env['n_waypoints'], env['history_len'], float(env['control_hz']))
+    shape = PolicyShape(env['n_waypoints'], env['history_len'], float(env['control_hz']), obstacle_view(env))
     policy = Policy(shape, model_cfg, low, high)
     buffers = {'action_scale', 'action_bias'}
     own = {k: v for k, v in state.items() if k in policy.state_dict() and k not in buffers}

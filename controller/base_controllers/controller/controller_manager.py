@@ -461,6 +461,12 @@ class Controller(Node):
         # The centerline publisher is latched (global_trajectory_publisher publishes once with LATCHED_QOS), so the
         # subscription must be too: a volatile one never receives what was published before it connected.
         self.create_subscription(WpntArray, '/centerline_waypoints', self.centerline_cb, LATCHED_QOS)
+        if self.rl_controller.observes_obstacles:
+            self.rl_obstacles = None  # the tracker's last message
+            self.rl_max_obstacle_age = self.get_parameter_or(
+                'max_obstacle_age_s', Parameter('max_obstacle_age_s', value=0.3)).value
+            self.create_subscription(WpntArray, '/global_waypoints', self.rl_raceline_cb, LATCHED_QOS)
+            self.create_subscription(ObstacleArray, '/perception/obstacles', self.rl_obstacles_cb, 1)
 
     def init_mpc_parameters(self):
         """The MPC's model and margins from the car's file, then the launch's overrides (``mpc_<name>``).
@@ -745,6 +751,33 @@ class Controller(Node):
             [(w.x_m, w.y_m) for w in data.wpnts], [w.d_left for w in data.wpnts], [w.d_right for w in data.wpnts])
         self.get_logger().info(f"Received centerline with {len(data.wpnts)} points")
 
+    def rl_raceline_cb(self, data: WpntArray):
+        # The first one only, as the tracker does: its s and d stay relative to that.
+        if self.rl_controller.raceline is None and data.wpnts:
+            self.rl_controller.set_raceline(FrenetConverter(
+                np.array([w.x_m for w in data.wpnts]), np.array([w.y_m for w in data.wpnts]),
+                np.array([w.psi_rad for w in data.wpnts])))
+
+    def rl_obstacles_cb(self, data: ObstacleArray):
+        self.rl_obstacles = data
+
+    def tracked_obstacles(self):
+        """The tracker's obstacles as (s, d, size, vs, vd) rows, or None while it or its raceline is missing or stale.
+
+        The stamp is the detector's, so it also ages when only the detector stops, but not when the lidar does. An empty
+        list is a free track.
+        """
+        if self.rl_controller.obstacle_observer is None or self.rl_obstacles is None:
+            self.get_logger().warn("The policy observes obstacles, but /global_waypoints or /perception/obstacles is "
+                                   "missing; not driving", throttle_duration_sec=2.0)
+            return None
+        age = (self.get_clock().now() - rclpy.time.Time.from_msg(self.rl_obstacles.header.stamp)).nanoseconds * 1e-9
+        if age > self.rl_max_obstacle_age:
+            self.get_logger().warn(f"Stale obstacles ({age:.2f}s old); not driving", throttle_duration_sec=1.0)
+            return None
+        return [(o.s_center, o.d_center, o.size, o.vs, o.vd) for o in self.rl_obstacles.obstacles
+                if not o.is_actually_a_gap]
+
     def controller_param_cb(self, params: List[Parameter]) -> SetParametersResult:
         """
         Applies the changed parameters to the active controller. Called before the values are stored, also on
@@ -957,7 +990,10 @@ class Controller(Node):
         x, y, yaw, twist = state
         x += self.rl_cog_offset * math.cos(yaw)
         y += self.rl_cog_offset * math.sin(yaw)
-        return self.rl_controller.main_loop(x, y, yaw, twist.linear.x, twist.angular.z)
+        obstacles = self.tracked_obstacles() if self.rl_controller.observes_obstacles else ()
+        if obstacles is None:
+            return None
+        return self.rl_controller.main_loop(x, y, yaw, twist.linear.x, twist.angular.z, obstacles)
 
     def progress_cycle(self):
         """Returns (speed, steer), or None while the centerline/odometry are missing or stale."""
