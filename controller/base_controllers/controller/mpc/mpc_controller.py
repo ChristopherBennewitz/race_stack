@@ -158,6 +158,10 @@ class MPC_Controller:
         self.min_speed = min_speed  # smallest speed command that moves the car (`lift_speed`), m/s
         self.last_cmd = None
         self.track = None  # the oriented centerline and widths handed to the solver
+        self.raceline = None  # its points and published speeds, in driving direction
+        self.raceline_speed_scale = 1.0
+        self._corner_limits = None  # what the model holds in corners (`speed_profile.corner_limits`), until it changes
+        self.logger = logger
         self.clock = clock
         self.resets = 0
         self.jump_resets = 0
@@ -199,8 +203,51 @@ class MPC_Controller:
         self.mpc.set_track(xy, d_left, d_right)
         self.track = (xy, d_left, d_right)
         self.last_cmd = None
+        self._hand_over_raceline()
         self._build_recovery()
         self._build_learning()
+
+    def set_raceline(self, xy, speeds):
+        """The race stack's raceline and its published speeds; again while driving when the sector scaling changes.
+
+        Driven the other way round it is reversed. The solver gets the speeds the car's model holds along it
+        (`raceline_speed_scale` times), and the published ones where those are lower: the planner's own profile is for
+        more grip than the car has, but the sector tuner can still slow a sector down.
+        """
+        xy, speeds, _ = oriented_centerline(xy, speeds, speeds, self.direction)
+        self.raceline = (xy, speeds)
+        self._hand_over_raceline()
+
+    def set_raceline_speed_scale(self, scale):
+        if not (math.isfinite(scale) and scale > 0.0):
+            raise ValueError("the raceline speed scale must be positive")
+        self.raceline_speed_scale = scale
+        self._hand_over_raceline()
+
+    def _hand_over_raceline(self):
+        """Gives the solver the raceline once it has a track. One it refuses (off the track) is only reported: the MPC does
+        not need it unless its weights follow it (`missing`)."""
+        if self.raceline is None or not self.has_track or not hasattr(self.mpc, 'set_raceline'):
+            return
+        xy, speeds = self.raceline
+        try:
+            if hasattr(self.mpc, 'model_step'):  # not AC4MPC, which does not follow the raceline
+                from progress_mpc.speed_profile import corner_limits, model_speeds
+
+                if self._corner_limits is None:
+                    self._corner_limits = corner_limits(self.mpc)
+                speeds = np.minimum(speeds, self.raceline_speed_scale * model_speeds(self.mpc, xy, self._corner_limits))
+            self.mpc.set_raceline(xy, speeds)
+        except ValueError as e:
+            self.logger.warn(f"raceline not used: {e}")
+
+    def missing(self):
+        """What the MPC still waits for before it can drive: 'centerline', 'raceline' or None."""
+        if not self.has_track:
+            return 'centerline'
+        weights = self.mpc.parameters if hasattr(self.mpc, 'set_raceline') else {}
+        follows = weights.get('q_line', 0.0) > 0.0 or weights.get('q_speed', 0.0) > 0.0
+        return 'raceline' if follows and not self.mpc.has_raceline else None
 
     def configure_critic_learning(self, policy, mode='record', record_dir='ac4mpc_learning', learner_config=None,
                                   logger=None):
@@ -361,6 +408,9 @@ class MPC_Controller:
         if not hasattr(self.mpc, 'set_parameters'):
             return False
         self.mpc.set_parameters(values)
+        if any(not name.startswith(('q_', 'wall_', 'track_')) for name in values):  # the model, not only the cost
+            self._corner_limits = None
+            self._hand_over_raceline()
         return True
 
     def use_model_delay_prediction(self):

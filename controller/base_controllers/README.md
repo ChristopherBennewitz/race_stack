@@ -252,15 +252,23 @@ EKF state in the map frame and returns a speed and a steering angle for the actu
   simulator's, so a refit or a new margin is one edit there and a restart, with no export or build. Only a delay that
   crosses a whole 50 ms control period needs a new export (the controller refuses to start and says so).
 - `mpc_track_margin`, `mpc_wall_margin`, `mpc_wall_penalty_weight`, `mpc_q_slip`, `mpc_grip_scale` and the cost weights
-  `mpc_q_progress`, `mpc_q_steer_rate`, `mpc_q_vel_rate`, `mpc_q_steer_accel`, `mpc_q_vel_accel` (launch args of the same
+  `mpc_q_progress`, `mpc_q_steer_rate`, `mpc_q_vel_rate`, `mpc_q_steer_accel`, `mpc_q_vel_accel`, `mpc_q_line`, `mpc_q_speed` (launch args of the same
   name, default -1: the car file's `[mpc]` value, else the export's): override the margins, penalties and weights at start-up.
   Once the MPC is up the parameters hold the values in use, with a range, so `rqt_reconfigure` shows each as a slider
   (100 positions over its range; the text box takes any value in it), and a change applies from the next control step,
   e.g. `ros2 param set /controller mpc_wall_margin 0.18`. A value outside the range is refused. Changes last until the
-  controller restarts; to keep one, put it in the car file's `[mpc]` section. `time_trials_launch.xml` does not pass the
+  controller restarts; to keep one, put it in the car file's `[mpc]` section. `time_trials_launch.xml` does not pass these
   launch args on. AC4MPC (`mode:=AC4MPC`) takes the same parameters, from the same car file, launch args and sliders; its
   critic's weight in the cost follows `q_progress`. (An AC4MPC built before these existed has them compiled in: it warns
   and declares none.)
+- `mpc_raceline` (default `False`, `MPC` mode only, also an argument of `time_trials_launch.xml`): follow the optimized raceline, as
+  STMPC does, instead of maximizing progress. It sets `q_line` 40, `q_speed` 10 (STMPC's `qn`, `qv`) and `q_progress` 0
+  (`progress_mpc.runtime.RACELINE`); `mpc_q_*` above still override them. The walls still come from the centerline. The speeds are
+  those the MPC's own model holds along the line with the car file's tires and steering (`progress_mpc.speed_profile`), since the
+  planner's profile is for 12 m/s^2 on every car (NUC6's model: about 5). `mpc_raceline_speed` (default 1.0, also while driving)
+  scales them. The speeds of `/global_waypoints_scaled` stay an upper bound, so the sector tuner can slow a sector down but not
+  speed it up. The car does not drive without a usable raceline (one off the track is refused with a warning). Unlike STMPC
+  it knows no trailing or overtaking.
 - `mpc_min_speed_mps` (launch arg `mpc_min_speed`, default 0.3): speed commands between 0.05 m/s and this are raised to it. The
   motor does not turn below about 0.24 m/s (NUC6) while the estimate reports roughly the commanded speed, so the MPC believed the
   car was creeping and held it standing for seconds before the tight corner of dubi_10_12. 0 turns it off.

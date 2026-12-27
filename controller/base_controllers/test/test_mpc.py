@@ -470,6 +470,66 @@ def test_runtime_parameters_reach_the_planner_and_a_compiled_in_one_says_so(stub
     assert received == {'wall_margin': 0.2}
 
 
+def test_the_raceline_reaches_the_solver_after_the_track_and_is_waited_for_only_if_followed():
+    progress_mpc = pytest.importorskip('progress_mpc')
+    if not hasattr(progress_mpc.ProgressMpc, 'set_raceline'):
+        pytest.skip("progress_mpc built before raceline tracking")
+    from progress_mpc import runtime
+
+    warnings = []
+    logger = SimpleNamespace(info=lambda _: None, warn=warnings.append)
+    controller = MPC_Controller('ccw', logger)
+    xy, widths = circle(), np.ones(200)
+    assert controller.missing() == 'centerline'
+    controller.set_parameters(runtime.RACELINE)
+    controller.set_raceline(xy + 50.0, np.full(200, 2.0))  # off the track, and before there is one
+    controller.set_centerline(xy, widths, widths)
+    assert controller.missing() == 'raceline' and 'on the track' in warnings[0]
+    controller.set_raceline(0.94 * xy[::-1], np.full(200, 2.0))  # published for the other direction: reversed
+    assert controller.missing() is None
+
+    controller.set_parameters({'q_progress': 1.0, 'q_line': 0.0, 'q_speed': 0.0})
+    controller.set_centerline(xy, widths, widths)
+    assert controller.missing() is None  # the progress MPC needs none
+
+
+def test_the_raceline_speeds_are_the_models_and_the_published_ones_where_lower(monkeypatch):
+    progress_mpc = pytest.importorskip('progress_mpc')
+    pytest.importorskip('progress_mpc.speed_profile')
+    controller = MPC_Controller('ccw', SimpleNamespace(info=lambda _: None, warn=pytest.fail))
+    given = []
+
+    class Recorder:
+        def __init__(self, mpc):
+            self._mpc = mpc
+
+        def __getattr__(self, name):
+            return getattr(self._mpc, name)
+
+        def set_raceline(self, xy, speeds):
+            given.append(speeds)
+            self._mpc.set_raceline(xy, speeds)
+
+    controller.mpc = Recorder(controller.mpc)
+    xy, widths = circle(), np.ones(200)
+    published = np.full(200, 7.0)
+    published[:50] = 1.5  # a sector slowed down
+    controller.set_centerline(xy, widths, widths)
+    controller.set_raceline(xy, published)
+    assert np.all(given[-1][:50] == 1.5)
+    model = given[-1][120]
+    assert 4.0 < model < 5.5  # sqrt(5 m * about 4.9 m/s^2)
+    controller.set_raceline_speed_scale(0.8)
+    assert given[-1][120] == pytest.approx(0.8 * model)
+    controller.set_parameters({'grip_scale': 0.5})  # less grip: slower, at once
+    assert given[-1][120] < 0.95 * 0.8 * model
+    count = len(given)
+    controller.set_parameters({'q_line': 20.0})  # only the cost
+    assert len(given) == count
+    with pytest.raises(ValueError):
+        controller.set_raceline_speed_scale(0.0)
+
+
 def test_every_runtime_setting_of_the_mpc_has_a_launch_arg_and_a_parameter():
     """`ros2 param set /controller mpc_<name>` only works for parameters the launch declares."""
     import xml.etree.ElementTree as ET

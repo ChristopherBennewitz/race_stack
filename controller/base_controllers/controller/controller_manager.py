@@ -52,11 +52,13 @@ class Controller(Node):
         'wall_penalty_weight': (0.0, 40.0),
         'q_slip': (0.0, 25.0),
         'grip_scale': (0.5, 1.2),
-        'q_progress': (0.1, 3.0),
+        'q_progress': (0.0, 3.0),
         'q_steer_rate': (0.0, 150.0),
         'q_vel_rate': (0.0, 0.2),
         'q_steer_accel': (0.0, 1500.0),
         'q_vel_accel': (0.0, 250.0),
+        'q_line': (0.0, 200.0),
+        'q_speed': (0.0, 50.0),
     }
 
     def __init__(self):
@@ -492,6 +494,12 @@ class Controller(Node):
         path = param('mpc_car_file', 'default')
         path = str(runtime.car_file(mpc.car)) if path in ('', 'default') else path
         values = runtime.parameters_from_car_file(path, mpc.parameters)
+        if param('mpc_raceline', False):
+            if self.mode != "MPC":
+                raise ValueError("mpc_raceline needs mode MPC: AC4MPC's critic values progress, not the raceline")
+            values.update(runtime.RACELINE)
+            self.get_logger().info("The MPC follows the raceline of /global_waypoints_scaled at its model's speeds")
+        self.progress_controller.set_raceline_speed_scale(float(param('mpc_raceline_speed', 1.0)))
         overrides = {name: param(f'mpc_{name}', -1.0) for name in runtime.OCP[1:]}
         values.update({name: float(value) for name, value in overrides.items() if value >= 0.0})
         runtime.check(values)
@@ -664,6 +672,9 @@ class Controller(Node):
 
         # Latched, like the publisher (see init_rl_controller).
         self.create_subscription(WpntArray, '/centerline_waypoints', self.mpc_centerline_cb, LATCHED_QOS)
+        # The raceline with the sector tuner's speeds, which STMPC follows too (through the state machine). Only read by the
+        # solver with q_line or q_speed above 0 (`mpc_raceline`); republished when the scaling changes.
+        self.create_subscription(WpntArray, '/global_waypoints_scaled', self.mpc_raceline_cb, LATCHED_QOS)
         # The rate-limited command the car actually received: the MPC's rate-limit anchor and steering history.
         self.create_subscription(AckermannDriveStamped, '/ackermann_cmd_applied', self.applied_cmd_cb, 1)
         # The map-frame estimate counts the times it stepped (its correction was set from a SLAM pose); the plan
@@ -718,6 +729,10 @@ class Controller(Node):
             [(w.x_m, w.y_m) for w in data.wpnts], [w.d_left for w in data.wpnts], [w.d_right for w in data.wpnts])
         self.get_logger().info(f"Received centerline with {len(data.wpnts)} points")
         self.publish_mpc_envelope()
+
+    def mpc_raceline_cb(self, data: WpntArray):
+        if data.wpnts:
+            self.progress_controller.set_raceline([(w.x_m, w.y_m) for w in data.wpnts], [w.vx_mps for w in data.wpnts])
 
     def publish_mpc_envelope(self):
         """The track limits the MPC actually enforces, for RViz: the track narrowed by the collision radius and margin.
@@ -791,6 +806,12 @@ class Controller(Node):
                 except ValueError as e:
                     return SetParametersResult(successful=False, reason=str(e))
                 self.get_logger().info(f"MPC {param.name.removeprefix('mpc_')} = {param.value:g}")
+                continue
+            if param.name == 'mpc_raceline_speed' and hasattr(self, 'progress_controller'):
+                try:
+                    self.progress_controller.set_raceline_speed_scale(float(param.value))
+                except ValueError as e:
+                    return SetParametersResult(successful=False, reason=str(e))
                 continue
             if param.name in getattr(self, 'mpc_dyn_keys', ()):
                 # the MPCs read their config every cycle
@@ -996,9 +1017,11 @@ class Controller(Node):
         return self.rl_controller.main_loop(x, y, yaw, twist.linear.x, twist.angular.z, obstacles)
 
     def progress_cycle(self):
-        """Returns (speed, steer), or None while the centerline/odometry are missing or stale."""
-        if not self.progress_controller.has_track:
-            self.get_logger().warn("No centerline yet on /centerline_waypoints; not driving", throttle_duration_sec=2.0)
+        """Returns (speed, steer), or None while the centerline/raceline/odometry are missing or stale."""
+        missing = self.progress_controller.missing()
+        if missing is not None:
+            topic = {'centerline': '/centerline_waypoints', 'raceline': '/global_waypoints_scaled'}[missing]
+            self.get_logger().warn(f"No usable {missing} yet on {topic}; not driving", throttle_duration_sec=2.0)
             return None
         state = self.odom_in_map()
         if state is None:

@@ -4,6 +4,8 @@
     <arg name="ctrl_algo" default="MAP" />
     <arg name="record_bag" default="False" description="True to record a rosbag of the controller topics (see controller README)" />
     <arg name="direction" default="ccw" description="MPC / AC4MPC / RL: driving direction 'ccw' / 'cw' (the MPC reverses the centerline; an RL policy was trained for one)" />
+    <arg name="mpc_raceline" default="False" description="MPC: follow the raceline instead of maximizing progress, at the speeds the car's model can hold" />
+    <arg name="mpc_raceline_speed" default="1.0" description="mpc_raceline: factor on those speeds" />
     <arg name="measure" default="False" />
     <arg name="raceline" default="mincurv" description="'mincurv' / 'shortest_path' / 'centerline'" />
     <arg name="sim_opp" default="False" description="True to run the time trials stack as the simulated opponent (remaps topics to the opponent ones)" />
@@ -22,6 +24,8 @@
         <arg name="sim_opp" value="$(var sim_opp)" />
         <arg name="record_bag" value="$(var record_bag)" />
         <arg name="direction" value="$(var direction)" />
+        <arg name="mpc_raceline" value="$(var mpc_raceline)" />
+        <arg name="mpc_raceline_speed" value="$(var mpc_raceline_speed)" />
     </include>
 
     <!-- launch state machine -->
