@@ -285,6 +285,20 @@ ros2 launch controller controller_launch.xml mode:=MPC record_bag:=True         
   rqt). `/scan` is left out (large): add it to `bag_topics` if needed.
 - Stand still for about 1 s at the start; the speed offset is calibrated from it.
 
+## Learning the model's error on the car
+
+`mpc_residual_learning` (MPC and AC4MPC) learns the error of the MPC model's forward and yaw acceleration while driving
+(`progress_mpc/python/progress_mpc/residual.py`; results in the progress_mpc README):
+
+- `off` (default); `shadow`: learns and reports, the MPC keeps the car file's model; `drive`: the MPC and `mpc_delay_prediction:=model`
+  use the learned model after 40 updates (2 s of driving above 0.5 m/s).
+- It learns from `/odom` (wheel speed) and `/imu` (calibrated gyro), not the EKF. Resets, estimate jumps and the recovery maneuver
+  cut the stream but keep the weights; a restart begins from 0.
+- `/controller/diagnostics` adds the weights (`residual_vx_*`, `residual_r_*`), `residual_{vx,r}_updates`, `_resets` and `_error_ratio`:
+  the learned model's squared one-period error over the plain model's; below 1 it helps.
+
+Start with `shadow` and go to `drive` once `residual_vx_error_ratio` stays clearly below 1. It has not been run on the car yet.
+
 # AC4MPC controller
 
 The controller manager's `AC4MPC` mode (`mode:=AC4MPC`) is the `MPC` mode with the actor- and critic-guided planner of `progress_mpc`

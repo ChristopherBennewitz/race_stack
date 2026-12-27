@@ -590,6 +590,23 @@ class Controller(Node):
         self.get_logger().warn(f"AC4MPC critic learning: {mode} (the critic's weights {'change' if mode != 'record' else 'stay'} "
                                "while driving)")
 
+    def init_residual_learning(self):
+        """Learns the error of the MPC's vehicle model while driving if ``mpc_residual_learning`` is ``shadow``/``drive``.
+
+        From the wheel speed and the gyro, not the EKF: that one runs the same model and hides part of its error.
+        """
+        mode = self.get_parameter_or(
+            'mpc_residual_learning', Parameter('mpc_residual_learning', value='off')).value
+        if mode in ('off', False):  # launch reads an unquoted `off` as YAML, which makes it the boolean False
+            return
+        if mode not in ('shadow', 'drive'):
+            raise ValueError(f"mpc_residual_learning must be 'off', 'shadow' or 'drive', got {mode!r}")
+        self.progress_controller.configure_residual_learning(drive=mode == 'drive')
+        self.create_subscription(Odometry, '/odom', self.wheel_speed_cb, 10)
+        self.create_subscription(Imu, '/imu', self.gyro_cb, 50)
+        self.get_logger().warn(f"MPC residual learning: {mode} (the MPC's model "
+                               f"{'changes while driving' if mode == 'drive' else 'stays the car file'})")
+
     def init_progress_controller(self, ac4mpc=False):
         from controller.mpc.mpc_controller import MPC_Controller, check_solver_car
 
@@ -625,6 +642,7 @@ class Controller(Node):
             self.progress_controller.use_model_delay_prediction()
         self.get_logger().info(f"MPC delay prediction: {prediction}")
         self.init_mpc_parameters()
+        self.init_residual_learning()
         self.init_mpc_recovery()
         if ac4mpc:
             self.init_critic_learning()
@@ -657,6 +675,14 @@ class Controller(Node):
     #############
     # CALLBACKS #
     #############
+
+    def wheel_speed_cb(self, msg: Odometry):
+        self.progress_controller.residual.measured_speed(
+            rclpy.time.Time.from_msg(msg.header.stamp).nanoseconds * 1e-9, msg.twist.twist.linear.x)
+
+    def gyro_cb(self, msg: Imu):
+        self.progress_controller.residual.measured_yaw_rate(
+            rclpy.time.Time.from_msg(msg.header.stamp).nanoseconds * 1e-9, msg.angular_velocity.z)
 
     def estimate_jumps_cb(self, msg: UInt32):
         if self.estimate_jumps is not None and msg.data != self.estimate_jumps:
@@ -953,10 +979,11 @@ class Controller(Node):
                 steer, speed = self.applied_cmd[:2]
             self.progress_controller.report_applied(steer, speed)
         vx, yaw_rate = twist.linear.x, twist.angular.z
+        compute_lag = self.mpc_compute_lag
+        if self.mpc_compute_lag_adaptive:
+            compute_lag = self.progress_controller.compute_lag(self.mpc_apply_lag, self.mpc_compute_lag)
+        self.progress_controller.learn_residual(self.get_clock().now().nanoseconds * 1e-9 + compute_lag, vy)
         if self.mpc_latency_comp:  # after the report: the model prediction holds the command applied last
-            compute_lag = self.mpc_compute_lag
-            if self.mpc_compute_lag_adaptive:
-                compute_lag = self.progress_controller.compute_lag(self.mpc_apply_lag, self.mpc_compute_lag)
             lag = self.mpc_state_lag + min(max(self.odom_age, 0.0), self.rl_max_odom_age) + compute_lag
             x, y, yaw, vx, vy, yaw_rate = self.progress_controller.advance_state(x, y, yaw, vx, vy, yaw_rate, lag)
         speed, steer = self.progress_controller.main_loop(x, y, yaw, vx, vy, yaw_rate)

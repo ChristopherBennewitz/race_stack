@@ -171,6 +171,8 @@ class MPC_Controller:
         self._recovery_settings = None
         self.learning = None  # the critic's recording / online learning (`configure_critic_learning`), AC4MPC only
         self._learning_settings = None
+        self.residual = None  # the model residual's learner and its samples (`configure_residual_learning`)
+        self._drive_with_residual = False
         self._expected = None  # where the plan said the car would be one control period after the last solve, and when
         self._last_call = None
         self._window = self._empty_window()
@@ -229,8 +231,38 @@ class MPC_Controller:
         if self.learning is not None:
             self.learning.after_plan(x, y, steer, speed)
 
+    def configure_residual_learning(self, drive):
+        """Learns the error of the MPC model's forward and yaw acceleration while driving (``progress_mpc.residual``).
+
+        ``drive``: the MPC (and the delay prediction's model) gets the learned residual; else it is only learned and
+        reported in ``diagnostics()``. Needs `measured_speed` and `measured_yaw_rate`, and `learn_residual` every cycle.
+        """
+        try:
+            from progress_mpc.residual import ResidualLearner, ResidualStream
+        except ImportError as e:
+            raise RuntimeError("residual learning needs a progress_mpc with progress_mpc.residual: "
+                               "update the submodule and rebuild") from e
+        # The gyro and the wheel speed vibrate: average them over 40 ms, as in the replay the defaults come from.
+        self.residual = ResidualStream(ResidualLearner(self.mpc), self.mpc, smoothing=0.02)
+        self._drive_with_residual = drive
+
+    def learn_residual(self, t, vy):
+        """Once per cycle, after `report_applied`: learns from the periods the sensors have covered since the last one.
+
+        ``t`` is when this cycle's command will start to act, on the clock of the measurements' stamps, and ``vy`` the
+        sideways speed of the centre of gravity.
+        """
+        if self.residual is None:
+            return
+        self.residual.planned(t, vy, self.mpc.steer_estimate)
+        if self.residual.learn() and self._drive_with_residual:
+            predictor = self.delay_predictor
+            self.residual.learner.apply(*(() if predictor is None or predictor.planner is self.mpc else (predictor.planner,)))
+
     def _interrupt_learning(self):
-        """The planner did not drive the car: the critic's learning stream is cut."""
+        """The planner did not drive the car: the learning streams are cut."""
+        if self.residual is not None:
+            self.residual.interrupted()
         if self.learning is not None:
             self.learning.interrupted()
 
@@ -313,6 +345,8 @@ class MPC_Controller:
         self.mpc.report_applied(steer, speed)
         if self.delay_predictor is not None:
             self.delay_predictor.report(steer, speed)
+        if self.residual is not None:
+            self.residual.reported(steer, speed)
 
     def set_parameters(self, values):
         """Sets the MPC's runtime parameters by name: the car's model, margins and penalties (`progress_mpc.runtime`).
@@ -321,7 +355,7 @@ class MPC_Controller:
         planner took them: False only for an AC4MPC built before it had runtime parameters (its model compiled in).
         Raises ValueError for an unknown name or a value the solver refuses.
         """
-        planner = getattr(self.delay_predictor, '_planner', None)
+        planner = getattr(self.delay_predictor, 'planner', None)
         if planner is not None and planner is not self.mpc:
             planner.set_parameters(values)
         if not hasattr(self.mpc, 'set_parameters'):
@@ -443,6 +477,7 @@ class MPC_Controller:
             'recovery_failures': float(self.recovery.failures if self.recovery is not None else 0),
             **self._candidate_wins(),
             **(self.learning.diagnostics() if self.learning is not None else {}),
+            **(self.residual.learner.diagnostics() if self.residual is not None else {}),
         }
 
     def _candidate_wins(self):
